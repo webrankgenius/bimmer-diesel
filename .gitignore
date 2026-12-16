@@ -1,0 +1,8 @@
+build/
+dist/
+*.private.pem
+__pycache__/
+.DS_Store
+*.pem
+*.nbt
+preview/Bimmer-Diesel.html

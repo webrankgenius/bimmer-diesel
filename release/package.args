@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+--app
+bimmer-diesel
+--compat
+nbt_6.5_armv7
+--bridge
+1.12
+--bridge-uses
+show,controller
+--bridge-optional
+status,car-data,diag,touch
+--bridge-diag
+12:read,18:read
+--bridge-cds
+engine.info,engine.RPMSpeed,driving.gear
+--property
+Author|CRVGARAGE
+--property
+Engines|B47 (4) / B57 (6)
+--property
+Languages|Romanian / English
+--property
+Diagnostics|Read only (DDE and EGS)
+--property
+Licence|MPL-2.0
+--text
+Bimmer Diesel by CRVGARAGE. Experimental monitor for NBT Evo.
+--text
+Select the engine and verified DDE profile in Settings. No writes or forced regeneration.
+--text
+Use while parked. Verify readings against ISTA. Demo values are simulated.
+--text
+Includes Barlow under OFL-1.1. See the accompanying source and NOTICE.txt.
+--icon
+release/icon.png
+--name
+Bimmer Diesel by CRVGARAGE

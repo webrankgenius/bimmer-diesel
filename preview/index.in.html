@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:">
+<title>Bimmer Diesel by CRVGARAGE · Simulator</title>
+<style>
+:root{color-scheme:dark;--blue:#85dfff;--line:#273948;--d:#90a9bc}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 42% 0%,#152334,#080e15 65%);min-height:100vh;color:#f1f7fc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(1360px,96%);margin:0 auto;padding:clamp(16px,5vh,66px) 18px 30px}
+header,footer,.group,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.controls,footer{justify-content:space-between}
+header{margin-bottom:24px}
+h1{margin:0;font-size:clamp(23px,2.4vw,36px);letter-spacing:-.04em;font-weight:600}
+p{margin:7px 0;line-height:1.55;color:#abc0d0;font-size:15px}
+small{display:block;color:var(--blue);font-size:12px;letter-spacing:.14em;font-weight:650;margin-bottom:8px}
+button{color:#d5e7f6;font:inherit;font-weight:530;font-size:15px;padding:12px 17px;border-radius:10px;border:1px solid #35495c;background:#152331;cursor:pointer;min-height:44px}
+button[aria-pressed=true]{color:var(--blue);border-color:#326285;background:#18364d}
+button:hover{background:#23435b;color:white}
+button:focus-visible,canvas:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.display{border:1px solid #344556;border-radius:21px;padding:clamp(4px,.9vw,13px);background:#030609;box-shadow:0 12px 46px #0006;overflow:hidden}
+canvas{display:block;width:100%;height:auto;aspect-ratio:8/3;cursor:pointer;border-radius:10px;touch-action:manipulation}
+.controls{margin:22px 0 15px}.controls button{padding:10px 12px;font-size:14px}#nav button[aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--blue)}#example[aria-pressed=true]{border-color:#b58856;color:#ffd69d;background:#332619}#version{color:var(--d);font-size:13px}
+.group{gap:7px}
+footer{padding-top:14px;border-top:1px solid var(--line);margin-top:19px}
+#connection{color:#ffc77a}
+#description{font-size:14px;max-width:90ch}
+#notice{font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#problem{color:#ffb584}
+@media(max-width:740px){main{width:100%;padding:16px 8px}header{margin:0 4px 16px}.controls{margin:14px 0}.group{gap:4px}button{padding:9px 10px;font-size:14px}p{font-size:14px}canvas{border-radius:5px}.display{border-radius:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><small id="eyebrow">NBT EVO · IDRIVE 6 · by CRVGARAGE</small><h1>Bimmer Diesel Monitor</h1><p id="subtitle">Simulator local · date fictive</p></div>
+<div class="group"><button id="b47">B47 · 4</button><button id="b57">B57 · 6</button><button id="lang">English</button></div>
+</header>
+<div class="display">
+<canvas id="screen" width="1280" height="480" tabindex="0" role="img" aria-label="Bimmer Diesel"></canvas>
+</div>
+<noscript>Activează JavaScript pentru simulator. Enable JavaScript to run the preview.</noscript>
+<p id="problem" role="alert"></p>
+<div class="controls">
+<div class="group" id="nav"></div>
+<div class="group">
+<button id="info"></button><button id="example"></button><button id="park"></button><button id="regen"></button><button id="pause"></button><button id="source"></button>
+</div></div>
+<div class="group" id="settings"></div>
+<p id="description"></p><p id="connection"></p>
+<footer><p id="notice"></p><span id="version">0.2.0 · ARMv7 / WASM</span></footer>
+<span role="status" id="announce" class="sr"></span>
+</main>
+<script>
+"use strict";
+const module64 = "__WASM__";
+(async () => {
+const $=id=>document.getElementById(id);
+const app=(await WebAssembly.instantiate(Uint8Array.from(atob(module64), x=>x.charCodeAt(0)))).instance.exports;
+const screen=$("screen"), ctx=screen.getContext("2d",{alpha:false});
+let initial=0;
+try { initial=Number(localStorage.getItem("bimmerDieselPreview1"))>>>0; }catch{}
+app.init(initial);
+let now=5400, last=performance.now(), paused=false, imageBuffer, wasActive=false, example=false, parked=false;
+const en=()=>!!(app.prefs()&1);
+const tr=(a,b)=>en()?b:a;
+const opts=[["Limbă","Language"],["Motor","Engine"],["Profil DDE","DDE profile"],["Cutie automată","Automatic gearbox"],["Sursă de date","Data source"]];
+const labels=[["DPF","DPF"],["Injectoare","Injectors"],["Motor","Engine"],["Turbo","Turbo"],["Cutie","Gearbox"],["Baterie","Battery"],["Setări","Settings"]];
+const desc=[
+["Procentul arată cât din pragul de regenerare a raportat calculatorul diesel. Poți compara gramele de funingine cu media de la începutul regenerărilor trecute. Acea medie nu este o limită de service.","The percentage is the normalized regeneration trigger reported by the diesel controller. Compare current soot with the average at the start of earlier regenerations. That average is not a service limit."],
+["Barele pornesc de la zero și arată componenta integrală a corecției pentru fiecare cilindru, în ordine fizică. Scara se adaptează valorilor. Culoarea indică sensul corecției.","The zero-centred bars show the integral part of each cylinder correction in physical order. The range adapts to the readings. Colour indicates the direction of correction."],
+["Presiunile de admisie sunt absolute. EGR indică valoarea comandată. Presiunea din rampă este afișată alături de ținta DDE.","Intake pressures are absolute. EGR shows the command. Fuel rail pressure is displayed with its DDE target."],
+["Albastru indică presiunea măsurată, iar galben indică ținta. Graficul acoperă ultimele opt secunde. Turația turbo este o estimare a DDE.","Blue shows measured pressure and amber shows the target over the last eight seconds. Turbo speed is a DDE estimate."],
+["Selectorul are prioritate. În exemplul Park, cutia raportează intern treapta 1, iar pe ecran vezi P.","Selector position takes priority. In the Park example the internal gear is 1 and the display shows P."],
+["Apasă Surse sau săgeata jos pentru a vedea citirile IBS și alternativele DDE. SOC înseamnă nivel de încărcare.","Select Sources or press Down to see IBS and alternate DDE readings. SOC is the state of charge."],
+["Sus și jos selectează rândul. Stânga, dreapta sau Enter schimbă opțiunea. Esc revine. În mașină, alege profilul DDE numai dacă ai verificat identificatorul în ISTA.","Up and down select a row. Left, right or Enter change the option. Esc returns. In the car, only select a DDE profile after checking its identifier in ISTA."]];
+function paint(){
+ const address=app.paint(now>>>0);
+ if(!imageBuffer || imageBuffer.data.buffer!==app.memory.buffer) imageBuffer=new ImageData(new Uint8ClampedArray(app.memory.buffer,address,1280*480*4),1280,480);
+ ctx.putImageData(imageBuffer,0,0);
+}
+function command(f){ f(); refresh(); }
+function btn(container,callback){
+ const b=document.createElement("button"); b.onclick=()=>command(callback); $(container).appendChild(b); return b;
+}
+const nav=labels.map((_,i)=>btn("nav",()=>app.go(i)));
+const settings=opts.map((_,i)=>btn("settings",()=>app.configure(i)));
+function refresh(){
+ const p=app.page(), lang=+en(), six=!!(app.prefs()&2), demo=app.demo(), active=now%90000>=70000;
+ try {localStorage.setItem("bimmerDieselPreview1",String(app.prefs()>>>0));}catch{}
+ document.documentElement.lang=en()?"en":"ro";
+ $("subtitle").textContent=tr("Simulator local · fără legătură cu mașina","Local simulator · no vehicle connection");
+ $("lang").textContent=tr("English","Română");
+ $("b47").setAttribute("aria-pressed",String(!six));$("b57").setAttribute("aria-pressed",String(six));
+ nav.forEach((b,i)=>{ b.textContent=labels[i][lang]; b.setAttribute("aria-pressed",String(p===i)); });
+ settings.forEach((b,i)=>{ b.textContent=opts[i][lang]; b.hidden=p!==6; b.setAttribute("aria-pressed",String(app.row()===i)); });
+ $("pause").textContent=paused?tr("Continuă","Resume"):tr("Pauză","Pause");
+ $("regen").textContent=active?tr("Scenariu normal","Normal scenario"):tr("Exemplu regenerare","Regen example");
+ $("source").textContent=demo?tr("Fără semnal","No signal"):tr("Revenire la demo","Back to demo");
+ $("pause").hidden=!demo||p===6;$("regen").hidden=!demo||p!==0;
+ $("info").hidden=p===6;$("info").textContent=app.info()?tr("Închide","Close"):tr("Repere","Reference");
+ $("info").setAttribute("aria-pressed",String(!!app.info()));
+ $("example").hidden=!demo||p===6;
+ $("example").textContent=example?tr("Valori normale","Normal values"):p===0?tr("Prag atins","At trigger"):p===4?tr("Protecție activă","Protection on"):tr("Simulează abatere","Simulate deviation");
+ $("example").setAttribute("aria-pressed",String(example));
+ $("park").hidden=!demo||p!==4;$("park").textContent=parked?"D5 · Drive":"P · Park";
+ $("park").setAttribute("aria-pressed",String(parked));
+ $("description").textContent=app.info()?tr("Folosește stânga și dreapta pentru a regla reperul. Esc închide explicația.","Use left and right to change the reference. Esc closes the panel."):desc[p][lang];
+ $("connection").textContent=demo?tr("Date simulate. Nu se trimit comenzi către mașină.","Simulated data. No commands are sent to a vehicle."):
+ tr("Previzualizare fără date. Browserul nu se poate conecta la mașină.","No-data preview. The browser cannot connect to a vehicle.");
+ $("notice").textContent=tr("Sus deschide reperele. Stânga și dreapta schimbă pagina. Enter deschide setările, Esc revine.","Up opens references. Left and right change pages. Enter opens settings, Esc goes back.");
+ const caption=labels[p][lang]+" · "+(six?"B57":"B47")+" · "+(demo?"Demo":"Offline");
+ screen.setAttribute("aria-label",caption);$("announce").textContent=caption;
+ wasActive=active;
+ paint();
+}
+$("lang").onclick=()=>command(()=>app.configure(0));
+$("b47").onclick=()=>command(()=>{if(app.prefs()&2)app.configure(1);});
+$("b57").onclick=()=>command(()=>{if(!(app.prefs()&2))app.configure(1);});
+$("source").onclick=()=>command(()=>app.configure(4));
+$("pause").onclick=()=>command(()=>{paused=!paused;});
+$("info").onclick=()=>command(()=>app.navigate(3,0,0));
+$("example").onclick=()=>command(()=>{example=!example;app.scenario(+example,+parked);if(example)paused=false;});
+$("park").onclick=()=>command(()=>{parked=!parked;app.scenario(+example,+parked);});
+$("regen").onclick=()=>command(()=>{example=false;app.scenario(0,+parked);app.go(0);now=wasActive?5400:71400;});
+screen.onclick=e=>{
+ const rect=screen.getBoundingClientRect();
+ command(()=>app.navigate(10,Math.floor((e.clientX-rect.left)*1280/rect.width),Math.floor((e.clientY-rect.top)*480/rect.height)));
+ screen.focus({preventScroll:true});
+};
+document.addEventListener("keydown",ev=>{
+ if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
+ const key={ArrowUp:3,ArrowDown:4,ArrowLeft:5,ArrowRight:6,Enter:7,Escape:8,Backspace:8}[ev.key];
+ if(!key||(ev.key==="Enter" && ev.target.tagName==="BUTTON"))return;
+ ev.preventDefault();command(()=>app.navigate(key,0,0));screen.focus({preventScroll:true});
+});
+refresh();
+function frame(t){
+ requestAnimationFrame(frame);
+ if(document.hidden||paused||!app.demo()||app.page()===6){last=t;return;}
+ const dt=t-last;
+ if(dt<32)return;
+ last=t;
+ now+=Math.min(dt,250);
+ if((now%90000>=70000)!==wasActive)refresh();else paint();
+}
+requestAnimationFrame(frame);
+})().catch(err=>{document.getElementById("problem").textContent="Deschide fișierul într-un browser cu WebAssembly. Open in a modern browser. "+err.message;});
+</script>
+</body>
+</html>
