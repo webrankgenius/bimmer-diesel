@@ -17,6 +17,12 @@ This is an experimental release by CRVGARAGE for NBT Evo. The following checks w
 
 The development package uses a local signing key. An NBTFoundry release requires a separate upstream review, build and signing decision. No key is part of the public source tree.
 
-The G30 B47 owner reported plausible readings on all six 0.2.1 pages. That report predates Fuel. Version 0.3.0 has not yet been checked on a head unit.
+## Owner reports from a BMW G30 B47 with NBT Evo
 
-No licensed car sysroot or QNX virtual machine was available. A new physical vehicle check is still needed for the DDE, ZF selector, battery readings, timing and iDrive controls. See [the in-car checklist](signals.md#physical-validation-still-required).
+- **0.3.0** ran on the head unit. The owner reported plausible readings on the new Fuel page in Vehicle mode.
+- **0.2.1** showed plausible readings on DPF, Injectors, Engine, Turbo, Gearbox and Battery in the [earlier test](https://github.com/NBTFoundry/community-apps/pull/21#issuecomment-8124309306).
+- The [DPF photographs](https://github.com/NBTFoundry/community-apps/pull/21#issuecomment-7892845378) show version 0.2.0. Screenshots in this repository use Demo.
+
+A complete interval between two refuels, marker persistence across vehicle sleep, a comparison with an independent fuel measurement and a B57 vehicle test remain unconfirmed.
+
+No licensed car sysroot or QNX virtual machine was available. The host checks passed with bounds and undefined-behavior checks. An additional AddressSanitizer run could not start on this Mac, including with a minimal control program. See [the in-car checklist](signals.md#physical-validation-still-required).

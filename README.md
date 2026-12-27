@@ -1,10 +1,10 @@
 # Bimmer Diesel by CRVGARAGE
 
-**Experimental read-only dashboard for NBT Evo and iDrive 6** · B47 and B57 · English and Romanian · v0.3.0 development build
+**Experimental read-only dashboard for NBT Evo and iDrive 6** · B47 and B57 · English and Romanian · v0.3.0
 
 ![Fuel use and four trip intervals on a simulated B57](docs/screens/fuel.png)
 
-Use this independent NBT Manager app while parked. The pictures show simulated measurements. Availability depends on the DDE, gearbox and software in the car. **The owner reported plausible values on all six original pages in 0.2.1 on a G30 B47. The 0.3.0 fuel page and B57 readings still need an in-car check.** Read the [head-unit risk notice](DISCLAIMER.md) before installation.
+Use this independent NBT Manager app while parked. The pictures show simulated measurements. Availability depends on the DDE, gearbox and software in the car. **On a BMW G30 B47 with NBT Evo, the owner reported plausible readings on the new Fuel page in 0.3.0 and on all six original pages in 0.2.1. B57 and full refuel intervals still need in-car verification.** Read the [head-unit risk notice](DISCLAIMER.md) before installation.
 
 ## What you can see
 
