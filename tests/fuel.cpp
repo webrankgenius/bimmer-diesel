@@ -176,7 +176,7 @@ void periods() {
     puts("PASS   start versus late opening, engine restart, non-simultaneous replies, expiry, wraparound and motor change");
 }
 void fileChecks() {
-    char dir[]="/tmp/bimmer-diesel-fuel-XXXXXX";
+    char dir[]="build/fuel-test-XXXXXX";
     assert(mkdtemp(dir));
     FuelBook b={};
     assert(loadFuel(dir,b) && !b.fill.flags);

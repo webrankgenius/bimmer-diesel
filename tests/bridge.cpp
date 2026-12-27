@@ -173,6 +173,29 @@ int main() {
     assert(data.data[Tank].value>41.9f && data.data[Tank].value<42.1f);
     assert(!data.has(OdoKm,t) && !data.has(FlowObd,t) && !data.has(SpeedObd,t));
     puts("PASS   fuel DDE counters, elapsed time, tank, flow and suppressed alternatives");
+    // A second lap simulates unsupported BMW channels and standard PIDs
+    // exposed only over service 01. No extra permission or diagnostic session.
+    showPage(s,Settings);reader.update(s,data);
+    showPage(s,Economy);reader.update(s,data);
+    const int refused[]={0x4456,0xf45e,0x4c14,0xf40d,0xf41f};
+    for (int id : refused) reply(request(0x12,id),negative,sizeof(negative));
+    pos(request(0x12,0x44bf),284000,4);
+    pos(request(0x12,0x44bc),1810);
+    reply(request(0x12,0x4bcc),negative,sizeof(negative));
+    pos(request(0x12,0x46b1),175412,4);
+    reply(request(0x12,0x55a0),negative,sizeof(negative));
+    pos(request(0x12,0x4458),22020);
+    pos(request(0x12,0x44d6),126);
+    pos(request(0x12,0x5e),15);
+    pos(request(0x12,0x0d),0,1);
+    pos(request(0x12,0x1f),145);
+    waitFor(reader,s,RunSeconds,data);
+    t=uint32_t(nbt::app::monotonic_ms());
+    assert(data.rate(t)==FlowObd && data.data[FlowObd].value==.75f);
+    assert(data.speed(t)==SpeedObd && data.data[SpeedObd].value==0);
+    assert(data.data[OdoKm].value==175412 && !data.has(LifeDistance,t));
+    assert(data.data[RunSeconds].value==145 && !data.has(LifeFuel,t));
+    puts("PASS   real reader retries standard fuel, speed and time PIDs and uses the whole-km odometer");
     showPage(s,Transmission);reader.update(s,data);
     pos(request(0x18,0xf150),0x0f21d0,3);
     const uint8_t park[]={0x62,0x63,0xed,8,0x60,0x0c,1,0x63,0xf0,1,0x60,0x0a,24,0x60,0x09,23};
