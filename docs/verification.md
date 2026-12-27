@@ -15,4 +15,8 @@ This is an experimental release by CRVGARAGE for NBT Evo. The following checks w
 
 The development package uses a local signing key. An NBTFoundry release requires a separate upstream review, build and signing decision. No key is part of the public source tree.
 
-No licensed car sysroot or QNX virtual machine was available. A new physical vehicle check is still needed for the DDE, ZF selector, battery readings, timing and iDrive controls. See [the in-car checklist](signals.md#physical-validation-still-required).
+## In-car report
+
+The owner ran 0.2.1 on an NBT Evo head unit in a BMW G30 B47 and reported plausible values on DPF, Injectors, Engine, Turbo, Gearbox and Battery. The earlier [before and after DPF photographs](https://github.com/NBTFoundry/community-apps/pull/21#issuecomment-7892845378) show version 0.2.0. No individual sensor comparison against ISTA was reported. B57 remains untested in a car.
+
+No licensed car sysroot or QNX virtual machine was available. See [the in-car checklist](signals.md#physical-validation-still-required) for further verification.

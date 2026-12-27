@@ -4,7 +4,7 @@
 
 ![Turbo view with measured and requested intake pressure, shown in Demo mode](docs/screens/turbo.png)
 
-Use this independent NBT Manager app while parked. The pictures show simulated measurements. Availability depends on the DDE, gearbox and software in the car. **This release has passed host and package checks. The new readings still need comparison with a physical vehicle.** Read the [head-unit risk notice](DISCLAIMER.md) before installation.
+Use this independent NBT Manager app while parked. The pictures show simulated measurements. Availability depends on the DDE, gearbox and software in the car. **The owner tested 0.2.1 on a G30 B47 with NBT Evo and reported plausible readings on all six dashboards. B57 still needs an in-car check.** Read the [head-unit risk notice](DISCLAIMER.md) before installation.
 
 ## What you can see
 
