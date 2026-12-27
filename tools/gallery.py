@@ -19,7 +19,7 @@ with subprocess.Popen(["build/frames"],stdout=subprocess.PIPE) as p:
 
 with subprocess.Popen(["build/frames","examples"],stdout=subprocess.PIPE) as p:
     for lang in ["ro","en"]:
-        for name in ["park","info","injector-deviation","boost-deviation","battery-alt","sources"]:
+        for name in ["park","info","injector-deviation","boost-deviation","battery-alt","sources","trigger-only","unknown","active"]:
             get(1280,480).save(out/f"{lang}-b57-{name}.png")
     if p.wait():
         raise SystemExit(1)

@@ -3,8 +3,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := test
 APP := bimmer-diesel
-APP_VERSION ?= 0.2.0
-APP_SEQ ?= 2
+APP_VERSION ?= 0.2.1
+APP_SEQ ?= 3
 APP_KEY ?=
 PUBLIC_KEY ?= release/developer-public.pem
 BUILD_DIR := build

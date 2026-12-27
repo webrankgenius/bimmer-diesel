@@ -341,7 +341,7 @@ static void testStatus() {
             simulate(s,data,t); trace.update(s,data,t);
             if (t<2000 && rangeSlot(s.page)>=0) assert(trace.result.verdict==Settling);
         }
-        assert(trace.result.verdict==(page==Filter ? AtTrigger : page==Transmission ? Protection : Outside));
+        assert(trace.result.verdict==(page==Filter ? Within : page==Transmission ? Protection : Outside));
         if(page==Injectors) {
             assert(trace.result.cylinder==2);
             data.clear(Inj1);assert(assess(s,data,2700).verdict==Partial);
@@ -398,8 +398,59 @@ static void testRender() {
         }
     }
 }
+static void testRegenerationIndependence() {
+    State s; reset(s,false);
+    Snapshot out={};
+    Query q={};
+    for(int mode=0;mode<2;++mode) {
+        assert(query(s,Trigger,mode!=0,q));
+        uint8_t bytes[10]={};
+        for(size_t j=0;j<q.size;++j) bytes[j]=q.bytes[j];
+        bytes[0]+=0x40;
+        uint8_t *d=bytes+q.size;
+        // Exact 100% threshold, unchanged low exhaust temperature, off for
+        // four simulated minutes. Neither time nor C must imply activity.
+        d[0]=0x13;d[1]=0;d[2]=255;
+        for(uint32_t t=10;t<240010;t+=1500) {
+            out.put(Soot,8.5f,t);out.put(Exhaust,130,t);
+            assert(accept(s,q,bytes,q.size+7,out,t));
+            assert(out.has(Trigger,t)&&out.has(Regeneration,t));
+            closeTo(out.data[Trigger].value,100);
+            assert(out.data[Regeneration].value==Off && assess(s,out,t).verdict==Within);
+            assert(out.dpf.valid && out.dpf.mode01==bool(mode) && out.dpf.progress==255);
+        }
+        // Every possible percentage byte and all four supported flag pairs.
+        for(int raw=0;raw<256;++raw) for(int b=0;b<4;++b) {
+            d[0]=0x13;d[1]=uint8_t(b);d[2]=uint8_t(raw);
+            assert(accept(s,q,bytes,q.size+7,out,250000));
+            assert(out.data[Regeneration].value==(b==1?Passive:b==3?Active:Off));
+            assert(assess(s,out,250000).verdict==((b&1)?Regenerating:Within));
+            assert(!out.has(Regeneration,250000+MaxAgeMs));
+        }
+        d[0]=0x10;d[1]=0;d[2]=255;
+        assert(accept(s,q,bytes,q.size+7,out,260000));
+        assert(out.has(Trigger,260000) && !out.has(Regeneration,260000));
+        assert(assess(s,out,260000).verdict==Partial);
+        d[0]=1;d[1]=1;
+        assert(accept(s,q,bytes,q.size+7,out,260010));
+        assert(!out.has(Trigger,260010) && out.data[Regeneration].value==On);
+        assert(assess(s,out,260010).verdict==Regenerating);
+        d[0]=0x13;
+        for(int bad=16;bad<256;++bad) {
+            d[1]=uint8_t(bad);
+            assert(!accept(s,q,bytes,q.size+7,out,260012));
+            assert(!out.dpf.valid && !out.has(Regeneration,260012) && !out.has(Trigger,260012));
+        }
+        d[0]=0x93;d[1]=3;
+        assert(!accept(s,q,bytes,q.size+7,out,260013));
+        assert(!out.dpf.valid && !out.has(Regeneration,260013));
+    }
+    assert(handle(s,Tap,1004,370) && s.info);assert(handle(s,Back) && !s.info);
+    assert(handle(s,Down) && s.info);assert(handle(s,Back) && !s.info);
+    puts("PASS   UDS and OBD, 100% stable while off, 2048 trigger/status pairs, unknown state, corruption and expiry");
+}
 int main() {
     setbuf(stdout,NULL);
-    puts("preferences"); testSettings(); puts("plan"); testPlan(); puts("auto / decode"); testIdentification(); testDecode(); testGear(); testCds(); testAlternateAndGroup(); testStatus(); puts("views"); testRender();
+    puts("preferences"); testSettings(); puts("plan"); testPlan(); puts("auto / decode"); testIdentification(); testDecode(); testRegenerationIndependence(); testGear(); testCds(); testAlternateAndGroup(); testStatus(); puts("views"); testRender();
     puts("PASS   settings, read allowlists, both DDE scales, negative replies, expiry, 140 rendered states");
 }

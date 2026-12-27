@@ -91,14 +91,18 @@ bool accept(const State &s, const Query &q, const uint8_t *r, size_t n,
     if (id == Trigger) {
         // SAE J1979 PID 8B. An unsupported field stays absent. In particular
         // there is no conversion from soot grams to an invented percentage.
-        if (d[0] & 0x80) return false; // reserved bit, includes all-FF frames
+        // Bytes A/B contain reserved bits that must be zero. In particular
+        // B=FF cannot be taken as both "running" and "active". C=FF is a
+        // legitimate 100% threshold only when supported, never a state.
+        if ((d[0]&0x80) || (d[1]&0xf0) || !(d[0]&0x11)) return false;
+        dst.dpf = DpfInfo{d[0],d[1],d[2],q.size==2,true};
         if (d[0] & 0x10) dst.put(Trigger, d[2] * (100.0f / 255), now);
         if (d[0] & 1) {
             const Regen state = !(d[1] & 1) ? Off : !(d[0] & 2) ? On :
                 (d[1] & 2) ? Active : Passive;
             dst.put(Regeneration, float(state), now);
         }
-        return (d[0] & 0x11) != 0;
+        return true;
     }
     Format f = formats[id];
     uint32_t raw = 0;

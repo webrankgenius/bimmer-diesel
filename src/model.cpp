@@ -139,6 +139,10 @@ bool handle(State &s, Action a, int x, int y) {
         s.info = true;
         return true;
     }
+    if (s.page == Filter && (a == Down || (a == Tap && y>=340 && y<NavY && x>=905))) {
+        s.info = true;
+        return true;
+    }
     if (s.page == Battery && (a == Down ||
         (a == Tap && x >= 948 && x < 1254 && y >= 212 && y < NavY))) {
         s.sources = true;
@@ -188,7 +192,11 @@ void Snapshot::put(Signal id, float val, uint32_t now) {
 }
 void Snapshot::clear(Signal id) {
     data[id] = Reading();
-    if (id == Trigger) data[Regeneration] = Reading();
+    if (id == Trigger) {
+        data[Regeneration] = Reading();
+        outcome[Regeneration] = Outcome();
+        dpf = DpfInfo();
+    }
 }
 bool Snapshot::has(Signal id, uint32_t now) const {
     if (id < Soot || id >= Count || !data[id].valid) return false;

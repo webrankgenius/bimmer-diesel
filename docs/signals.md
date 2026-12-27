@@ -50,7 +50,7 @@ All identifiers are hexadecimal. Scalars are unsigned big-endian integers before
 
 These injector values are the integral part of cylinder balancing. They cannot alone establish an injector fault or the quantity injected. The scale of the bars is dynamic, shared across cylinders, with zero at the centre. The numerical labels retain the sign. The amber highlight identifies the largest persistent deviation from the selected reference at warm idle.
 
-The filter and EGR pages use F48B and F42C with optional Mode 01 fallback for the same two PIDs. See the [NBTFoundry Gauges OBD reference](https://github.com/NBTFoundry/nf-gauges/blob/1ba758b8c9896347625814f6c2c640de4b8a5e4b/src/obd.cpp). For the seven-byte 8B data block, byte A bit 4 advertises the normalized trigger in C (100 × C / 255). A bits 0 and 1 advertise the state and type in B. Without a reported field the app displays a dash. Trigger progress is distinct from filter blockage. No fixed grams-to-percent conversion is used. PID 2C represents commanded EGR, 100 × A / 255. No active regeneration inference is made from temperature or the request byte 44BB.
+The filter and EGR pages use F48B and F42C with optional Mode 01 fallback for the same two PIDs. See the [NBTFoundry Gauges OBD reference](https://github.com/NBTFoundry/nf-gauges/blob/1ba758b8c9896347625814f6c2c640de4b8a5e4b/src/obd.cpp). For the seven-byte 8B data block, byte A bit 4 advertises the normalized trigger in C (100 × C / 255). A bits 0 and 1 advertise the state and type in B. Without a reported field the app displays a dash. The [PID 8B table](https://www.dashlogic.com/docs/technical/obdii_pids) distinguishes byte B bit 0 (running) and bit 1 (type) from C (trigger). A trigger of 100% can coexist with an inactive status. The DPF page uses soot in grams and the state bit only. The details view shows percentage, transport and bytes A–C of the current valid sample. The app rejects A bit 7 and B bits 4 to 7 if nonzero. An unavailable status is unknown even if the trigger reaches 100%. No raw diagnostic responses are saved. No fixed grams-to-percent conversion is used. PID 2C represents commanded EGR, 100 × A / 255. No active regeneration inference is made from temperature or the request byte 44BB.
 
 | EGS identifier | Bytes | Value |
 | --- | ---: | --- |
@@ -73,7 +73,7 @@ The UI accepts optional iDrive RPM and gear data only after the sequence advance
 
 | Page | Default comparison | Scope |
 | --- | --- | --- |
-| DPF | Reported regeneration and normalized trigger | A trigger of 100% is not a diagnosis of filter blockage |
+| DPF | Reported regeneration state | The independent OBD threshold is shown in DPF details |
 | Injectors | ±2 mg/stroke | All cylinders, 600–1,000 rpm and coolant at least 70 °C |
 | Engine | ±10% of target | Measured and requested rail pressure, engine speed at least 500 rpm |
 | Turbo | ±150 hPa | Actual minus requested absolute intake pressure, engine speed at least 500 rpm |

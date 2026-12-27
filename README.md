@@ -1,6 +1,6 @@
 # Bimmer Diesel by CRVGARAGE
 
-**Experimental read-only dashboard for NBT Evo and iDrive 6** · B47 and B57 · English and Romanian · v0.2.0
+**Experimental read-only dashboard for NBT Evo and iDrive 6** · B47 and B57 · English and Romanian · v0.2.1
 
 ![Turbo view with measured and requested intake pressure, shown in Demo mode](docs/screens/turbo.png)
 
@@ -10,7 +10,7 @@ Use this independent NBT Manager app while parked. The pictures show simulated m
 
 | Page | Readings | What the badge checks |
 | --- | --- | --- |
-| DPF | Soot, ash, differential pressure, exhaust temperature and regeneration history | Reported regeneration state and normalized trigger |
+| DPF | Soot, ash, differential pressure, exhaust temperature and regeneration history | Reported regeneration state only |
 | Injectors | Integral correction for four or six cylinders in physical order | Largest absolute correction at warm idle |
 | Engine | RPM, oil, coolant, EGR command, intake and fuel rail pressure | Rail pressure compared with its target |
 | Turbo | Relative boost, eight seconds of actual and requested absolute pressure, charge temperature, ambient pressure and modelled turbo speed | Pressure error in hPa |
@@ -19,7 +19,13 @@ Use this independent NBT Manager app while parked. The pictures show simulated m
 
 ![Six-cylinder correction display](docs/screens/injectors.png)
 
-The trigger percentage describes progress towards a regeneration request. It cannot tell you the percentage of filter blockage. Turbo speed is a model estimate. A green indicator covers only the named comparison. Adjustable references are app presets, without BMW calibration or diagnostic authority. Verify unexpected readings with ISTA. See [signals and limitations](docs/signals.md).
+![Soot and the current regeneration state](docs/screens/dpf.png)
+
+Open **DPF details** with a tap or tilt down to view the independent OBD trigger and the signal bytes. A trigger can stay at 100% while the status is off or unknown. Neither trigger percentage nor exhaust temperature proves that a cycle is running. The app cannot start a cycle.
+
+![100% trigger and inactive state in a simulation](docs/screens/dpf-details.png)
+
+Turbo speed is a model estimate. A green indicator covers only the named comparison. Adjustable references are app presets, without BMW calibration or diagnostic authority. Verify unexpected readings with ISTA. See [signals and limitations](docs/signals.md).
 
 ## Controls
 
@@ -76,7 +82,7 @@ make notice-check
 make package APP_KEY=/path/to/private.pem PUBLIC_KEY=/path/to/public.pem
 ```
 
-For subsequent builds signed with the same key, increase `APP_VERSION` and `APP_SEQ`. See [verification](docs/verification.md) and [release notes](release/notes/0.2.0.md).
+For subsequent builds signed with the same key, increase `APP_VERSION` and `APP_SEQ`. See [verification](docs/verification.md) and [release notes](release/notes/0.2.1.md).
 
 ## Credits
 

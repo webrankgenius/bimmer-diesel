@@ -26,11 +26,13 @@ Result assess(const State &s, const Snapshot &d, uint32_t now) {
     if (s.page != Transmission && (mismatch(s) || profileConflict(s))) return Result{Missing,0};
     switch (s.page) {
     case Filter:
-        if (d.has(Regeneration,now) && value(Regeneration) > 0) return Result{Regenerating,0};
-        if (!d.has(Trigger,now)) return incomplete;
-        if (value(Trigger) >= 99.99f) return Result{AtTrigger,0};
-        if (!d.has(Regeneration,now) || !d.has(Soot,now)) return incomplete;
-        return Result{Within,0};
+        // No percentage or temperature can stand in for the independent
+        // status bit. "Within" on this page is labelled as inactive only.
+        if (!d.has(Regeneration,now)) return incomplete;
+        if (value(Regeneration)==Off) return Result{Within,0};
+        if (value(Regeneration)==On || value(Regeneration)==Active || value(Regeneration)==Passive)
+            return Result{Regenerating,0};
+        return incomplete;
     case Injectors: {
         if (!fresh(d,Rpm,now,2000) || !fresh(d,Coolant,now,4000)) return incomplete;
         if (value(Rpm)<600 || value(Rpm)>1000 || value(Coolant)<70) return Result{NeedIdle,0};

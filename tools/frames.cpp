@@ -11,17 +11,19 @@ int main(int argc, char **) {
             s.prefs.six=true;
             s.prefs.english=lang;
             s.prefs.profile=D83;
-            for (int i=0;i<6;++i) {
-                const Page pages[] = {Transmission,Injectors,Injectors,Turbo,Battery,Battery};
+            for (int i=0;i<9;++i) {
+                const Page pages[] = {Transmission,Injectors,Injectors,Turbo,Battery,Battery,Filter,Filter,Filter};
                 showPage(s,pages[i]);
                 s.parked = i==0;
-                s.info = i==1;
+                s.info = i==1 || i==6;
                 s.sources = i==5;
-                s.example = i==2 || i==3;
+                s.example = i==2 || i==3 || i==6 || i==7;
                 Telemetry trace = {};
                 Snapshot data = {};
                 for (unsigned t=0;t<=10000;t+=40) {
                     simulate(s,data,t);
+                    if (i==7) data.clear(Regeneration);
+                    if (i==8) {data.put(Regeneration,Active,t);data.put(Exhaust,561.f,t);}
                     if (i==4) {
                         data.put(BusVolts,data.data[Volts].value,t);
                         data.put(BusAmps,data.data[Amps].value,t);

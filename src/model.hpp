@@ -40,7 +40,13 @@ struct Reading {
 };
 enum Reply { Pending, Sampled, Rejected, Invalid, NoResponse, AccessDenied, ChannelBusy };
 struct Outcome { Reply reply; uint8_t reason; };
+// Exact three bytes used for SAE DPF interpretation, session only.
+struct DpfInfo {
+    uint8_t support, flags, progress;
+    bool mode01, valid;
+};
 struct Snapshot {
+    DpfInfo dpf;
     Outcome outcome[Count];
     Reading data[Count];
     Link link;

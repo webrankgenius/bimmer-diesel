@@ -4,7 +4,7 @@
 
 namespace diesel {
 enum Verdict { Missing, Partial, NeedIdle, NeedEngine, Settling, Within, Outside,
-               Regenerating, AtTrigger, Protection };
+               Regenerating, Protection };
 struct Result {
     Verdict verdict;
     int cylinder;

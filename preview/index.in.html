@@ -51,7 +51,7 @@ footer{padding-top:14px;border-top:1px solid var(--line);margin-top:19px}
 </div></div>
 <div class="group" id="settings"></div>
 <p id="description"></p><p id="connection"></p>
-<footer><p id="notice"></p><span id="version">0.2.0 · ARMv7 / WASM</span></footer>
+<footer><p id="notice"></p><span id="version">0.2.1 · ARMv7 / WASM</span></footer>
 <span role="status" id="announce" class="sr"></span>
 </main>
 <script>
@@ -70,7 +70,7 @@ const tr=(a,b)=>en()?b:a;
 const opts=[["Limbă","Language"],["Motor","Engine"],["Profil DDE","DDE profile"],["Cutie automată","Automatic gearbox"],["Sursă de date","Data source"]];
 const labels=[["DPF","DPF"],["Injectoare","Injectors"],["Motor","Engine"],["Turbo","Turbo"],["Cutie","Gearbox"],["Baterie","Battery"],["Setări","Settings"]];
 const desc=[
-["Procentul arată cât din pragul de regenerare a raportat calculatorul diesel. Poți compara gramele de funingine cu media de la începutul regenerărilor trecute. Acea medie nu este o limită de service.","The percentage is the normalized regeneration trigger reported by the diesel controller. Compare current soot with the average at the start of earlier regenerations. That average is not a service limit."],
+["Masa de funingine este afișată în grame. În Detalii DPF compari starea cu pragul OBD. Un prag de 100% poate apărea când regenerarea este inactivă.","Soot is shown in grams. DPF details separates status from the OBD trigger. The trigger may read 100% while regeneration is off."],
 ["Barele pornesc de la zero și arată componenta integrală a corecției pentru fiecare cilindru, în ordine fizică. Scara se adaptează valorilor. Culoarea indică sensul corecției.","The zero-centred bars show the integral part of each cylinder correction in physical order. The range adapts to the readings. Colour indicates the direction of correction."],
 ["Presiunile de admisie sunt absolute. EGR indică valoarea comandată. Presiunea din rampă este afișată alături de ținta DDE.","Intake pressures are absolute. EGR shows the command. Fuel rail pressure is displayed with its DDE target."],
 ["Albastru indică presiunea măsurată, iar galben indică ținta. Graficul acoperă ultimele opt secunde. Turația turbo este o estimare a DDE.","Blue shows measured pressure and amber shows the target over the last eight seconds. Turbo speed is a DDE estimate."],
@@ -101,10 +101,10 @@ function refresh(){
  $("regen").textContent=active?tr("Scenariu normal","Normal scenario"):tr("Exemplu regenerare","Regen example");
  $("source").textContent=demo?tr("Fără semnal","No signal"):tr("Revenire la demo","Back to demo");
  $("pause").hidden=!demo||p===6;$("regen").hidden=!demo||p!==0;
- $("info").hidden=p===6;$("info").textContent=app.info()?tr("Închide","Close"):tr("Repere","Reference");
+ $("info").hidden=p===6;$("info").textContent=app.info()?tr("Închide","Close"):p===0?tr("Detalii DPF","DPF details"):tr("Repere","Reference");
  $("info").setAttribute("aria-pressed",String(!!app.info()));
  $("example").hidden=!demo||p===6;
- $("example").textContent=example?tr("Valori normale","Normal values"):p===0?tr("Prag atins","At trigger"):p===4?tr("Protecție activă","Protection on"):tr("Simulează abatere","Simulate deviation");
+ $("example").textContent=example?tr("Valori normale","Normal values"):p===0?tr("Prag 100% · inactivă","100% trigger · off"):p===4?tr("Protecție activă","Protection on"):tr("Simulează abatere","Simulate deviation");
  $("example").setAttribute("aria-pressed",String(example));
  $("park").hidden=!demo||p!==4;$("park").textContent=parked?"D5 · Drive":"P · Park";
  $("park").setAttribute("aria-pressed",String(parked));

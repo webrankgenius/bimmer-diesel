@@ -99,8 +99,7 @@ struct Dashboard {
 
     const char *verdict() const {
         switch (result.verdict) {
-        case Regenerating: return tr("Regenerare", "Regenerating");
-        case AtTrigger: return tr("Prag atins","Trigger reached");
+        case Regenerating: return tr("În regenerare", "Regenerating");
         case NeedIdle: return tr("Ralanti la cald","Warm idle needed");
         case NeedEngine: return tr("Fără comparație","No comparison");
         case Partial: return tr("Date parțiale","Partial data");
@@ -108,7 +107,7 @@ struct Dashboard {
         case Protection: return tr("Protecție activă","Protection on");
         case Within:
             switch (s.page) {
-            case Filter: return tr("Sub prag","Below trigger");
+            case Filter: return tr("Nu regenerează","Not regenerating");
             case Injectors: return tr("Corecții OK","Corrections OK");
             case Engine: return tr("Rampă OK","Rail OK");
             case Turbo: return "Boost OK";
@@ -138,7 +137,7 @@ struct Dashboard {
         switch (result.verdict) {
         case Within: return Teal;
         case Regenerating: case Settling: return Ice;
-        case Outside: case AtTrigger: return Gold;
+        case Outside: return Gold;
         case Protection: return 0xff876f;
         default: return 0xb2c5d6;
         }
@@ -165,16 +164,62 @@ struct Dashboard {
         return limits[rangeSlot(s.page)][preset(s)][s.prefs.english];
     }
 
+    const char *regenLabel() const {
+        if (!has(Regeneration)) return tr("Necunoscută","Unknown");
+        switch (int(val(Regeneration))) {
+        case Off: return tr("Inactivă","Off");
+        case Active: return tr("Activă","Active");
+        case Passive: return tr("Pasivă","Passive");
+        case On: return tr("În curs","In progress");
+        default: return tr("Necunoscută","Unknown");
+        }
+    }
+    void dpfDetails() {
+        c.gradient(26,86,1228,305,0x132638,0x0d1824);
+        c.fill(26,86,5,305,Ice);
+        c.text(57,128,30,White,tr("Regenerare și prag OBD","Regeneration and OBD trigger"),Start,true);
+        c.text(57,168,24,0xc0d2df,tr("100% poate rămâne afișat înainte de pornire. Procentul nu măsoară colmatarea.",
+              "The trigger can stay at 100% before a cycle starts. It does not measure blockage."),Start,false,1150);
+        c.text(57,204,24,0xc0d2df,tr("Starea vine separat de la DDE. Dacă lipsește, temperatura gazelor nu ține locul ei.",
+              "The DDE reports the state separately. Exhaust temperature cannot replace a missing status."),Start,false,1150);
+        c.fill(57,222,1158,1,Rule);
+        const char *names[]={tr("Stare regenerare","Regen status"),tr("Prag OBD","OBD trigger"),
+                             tr("Semnal","Signal"),tr("Octeți A B C","Bytes A B C")};
+        char temp[24],pct[26],raw[9]={};
+        const bool valid=data.dpf.valid && (has(Trigger) || has(Regeneration)) && !s.demo;
+        const char *source=s.demo ? "DEMO" : valid ? (data.dpf.mode01 ? "01 8B" : "22 F48B") : "—";
+        const char *percent=read(temp,Trigger,1);
+        if (has(Trigger)) {
+            int j=0;
+            while (j<20 && temp[j]) {pct[j]=temp[j];++j;}
+            pct[j++]=' ';pct[j++]='%';pct[j]=0;percent=pct;
+        }
+        if (valid) {
+            const char digits[]="0123456789ABCDEF";
+            const uint8_t bytes[]={data.dpf.support,data.dpf.flags,data.dpf.progress};
+            for (int i=0;i<3;i++) {
+                raw[i*3]=digits[bytes[i]>>4];raw[i*3+1]=digits[bytes[i]&15];
+                raw[i*3+2]=i==2 ? 0 : ' ';
+            }
+        }
+        const char *values[]={regenLabel(),percent,source,valid ? raw : "—"};
+        for (int i=0;i<4;i++) {
+            const int x=58+i*293;
+            if (i) c.fill(x-21,237,1,65,Rule);
+            c.text(x,254,21,Muted,names[i],Start,false,252);
+            c.text(x,297,34,i==0?Ice:White,values[i],Start,true,255);
+        }
+        c.fill(58,316,1158,1,Rule);
+        c.text(58,360,22,Gold,tr("Doar citire. Aplicația nu comandă regenerarea.",
+            "Read only. This app cannot start a regeneration."),Start,true,920);
+        c.text(1200,360,23,Ice,tr("BACK  ·  Închide","BACK  ·  Close"),End,true);
+        c.line(1194,105,1212,123,2.5f,Ice);
+        c.line(1194,123,1212,105,2.5f,Ice);
+    }
     void explanation() {
         const char *title = "", *why = "", *extra = "";
         switch (s.page) {
-        case Filter:
-            title = tr("Pragul de regenerare raportat de DDE","Regeneration trigger reported by the DDE");
-            why = tr("100% înseamnă că s-a atins pragul de regenerare. Nu indică un filtru complet înfundat.",
-                     "100% means the regeneration trigger was reached. It does not mean the filter is fully clogged.");
-            extra = tr("Regenerarea activă este o stare de funcționare. Cenușa și funinginea sunt afișate separat.",
-                       "Regeneration is an operating state. Ash and soot are displayed separately.");
-            break;
+        case Filter: dpfDetails();return;
         case Injectors:
             title = tr("Corecția cea mai mare în valoare absolută","Largest absolute injector correction");
             why = tr("Comparația cere 600–1 000 rpm, lichid de răcire de minimum 70 °C și date de la toți cilindrii.",
@@ -247,7 +292,7 @@ struct Dashboard {
         c.fill(325,18,1,35,0x35485a);
         c.text(350,46,31,White,titles[s.page][s.prefs.english],Start,true,283);
         if (s.page != Settings) badge();
-        else c.text(884,43,22,Muted,"v0.2.0",End,true);
+        else c.text(884,43,22,Muted,"v0.2.1",End,true);
         const char *motor = s.prefs.six ? tr("B57  ·  6 cil.", "B57  ·  6 cyl.") :
                                           tr("B47  ·  4 cil.", "B47  ·  4 cyl.");
         c.text(1037,44,26,mismatch(s) ? Gold : White,motor,End,true);
@@ -342,35 +387,40 @@ struct Dashboard {
         c.text(1240,380,23,k,right,End,true,360);
     }
 
-    const char *status() const {
-        if (!has(Regeneration)) return tr("Regenerare —","Regeneration —");
-        switch (int(val(Regeneration))) {
-        case Active: return tr("Regenerare activă","Active regeneration");
-        case Passive: return tr("Regenerare pasivă","Passive regeneration");
-        case On: return tr("Regenerare în curs","Regenerating");
-        default: return tr("Nu regenerează","Not regenerating");
-        }
-    }
     void filter() {
-        gauge(Trigger,100,tr("Prag regenerare","Regen trigger"),"%",0,status(),
-              has(Regeneration) && val(Regeneration) > 0 ? Teal : Muted);
+        // Soot is a mass. There is deliberately no full-scale arc or
+        // fabricated "percent clogged" conversion from the soot reading.
+        c.gradient(26,91,340,246,0x132b40,0x0a1826);
+        c.fill(26,91,340,1,0x28455d);
+        c.fill(26,336,340,1,Rule);
+        symbol(c,Filter,66,120,Ice);
+        c.text(102,130,27,Ice,tr("Funingine","Soot mass"),Start,true,233);
+        char buf[24];
+        const char *soot=read(buf,Soot,1);
+        int size=89;
+        while(size>44 && c.measure(size,soot,true)>245)--size;
+        c.text(48,221,size,has(Soot) ? White : Muted,soot,Start,true,245);
+        c.text(62+c.measure(size,soot,true),220,33,Ice,"g",Start,true);
+        c.fill(48,246,297,1,0x29465e);
+        c.text(48,276,22,Muted,tr("Regenerare","Regeneration"));
+        const Color stateColor=!has(Regeneration) ? Muted : val(Regeneration)>0 ? Ice : Teal;
+        c.circle(56,306,6,stateColor);
+        c.text(76,316,32,stateColor,regenLabel(),Start,true,262);
         grid();
-        cell(0,0,Soot,tr("Funingine","Soot mass"),"g",1);
+        cell(0,0,Exhaust,tr("Gaze înainte de DPF","Exhaust before DPF"),"°C");
         cell(1,0,Ash,tr("Cenușă","Ash mass"),"g",1);
         cell(2,0,DeltaP,tr("Presiune diferențială","Differential pressure"),"hPa",1);
-        cell(0,1,Exhaust,tr("Gaze înainte de DPF","Exhaust before DPF"),"°C");
+        cell(0,1,Fuel,tr("Consum de la regen.","Fuel since regen"),"L",1);
         cell(1,1,Distance,tr("De la regenerare","Since regeneration"),"km");
         cell(2,1,Average,tr("Interval mediu","Average interval"),"km");
-        char buf[24];
-        c.text(410,379,23,Muted,tr("Consum de la regenerare","Fuel since regeneration"));
-        c.text(770,379,25,White,read(buf,Fuel,1),End,true,82);
-        c.text(780,379,24,Ice,"L",Start,true);
         if (has(AvgStart)) {
-            c.text(850,379,23,Muted,tr("Funingine medie la start","Avg. soot at regen start"),Start,false,266);
-            c.text(1214,379,25,White,read(buf,AvgStart,1),End,true,83);
-            c.text(1224,379,24,Ice,"g",Start,true);
-        } else c.text(1240,379,22,Muted,has(Trigger) ? tr("Prag raportat de DDE","DDE trigger data") :
-            tr("Prag indisponibil","Trigger unavailable"),End);
+            c.text(46,380,23,Muted,tr("Funingine medie la începutul regenerărilor","Average soot at regen start"),Start,false,548);
+            c.text(689,380,26,White,read(buf,AvgStart,1),End,true,87);
+            c.text(700,380,24,Ice,"g",Start,true);
+        } else c.text(46,380,22,Muted,tr("Masa de funingine este raportată de DDE.",
+                "Soot mass is reported by the DDE."),Start,false,843);
+        c.box(932,350,321,44,12,0x14344b);
+        c.text(1092,380,23,Ice,tr("Detalii DPF  ·  Jos","DPF details  ·  Down"),Center,true,291);
     }
 
     void engine() {
