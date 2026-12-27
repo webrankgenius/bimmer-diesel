@@ -8,11 +8,11 @@ const Color White = 0xf2f7fc, Ice = 0x82deff, Blue = 0x32baff, Teal = 0x56e1c0, 
 const char *const titles[][2] = {
     {"Filtru de particule", "Particulate filter"}, {"Corecții injectoare", "Injector corrections"},
     {"Parametri motor", "Engine data"}, {"Turbocompresor", "Turbocharger"}, {"Transmisie", "Transmission"},
-    {"Baterie 12 V", "12 V battery"}, {"Setări", "Settings"}
+    {"Baterie 12 V", "12 V battery"}, {"Consum motorină", "Fuel consumption"}, {"Setări", "Settings"}
 };
 const char *const tabs[][2] = {
     {"DPF", "DPF"}, {"Injectoare", "Injectors"}, {"Motor", "Engine"}, {"Turbo", "Turbo"},
-    {"Cutie", "Gearbox"}, {"Baterie", "Battery"}, {"Setări", "Settings"}
+    {"Cutie", "Gearbox"}, {"Baterie", "Battery"}, {"Consum", "Fuel"}, {"Setări", "Settings"}
 };
 
 // A compact line icon set shared by the footer and the launcher artwork.
@@ -52,6 +52,11 @@ void symbol(Canvas &c, int kind, int x, int y, Color k) {
     case Battery:
         l(-15,-8,15,-8); l(-15,10,15,10); l(-15,-8,-15,10); l(15,-8,15,10);
         l(-10,-11,-5,-11); l(5,-11,10,-11); l(-10,1,-4,1); l(4,1,10,1); l(7,-2,7,4);
+        break;
+    case Economy:
+        l(-14,12,5,12); l(-11,11,-11,-12); l(-11,-12,3,-12); l(3,-12,3,11);
+        l(-10,-2,2,-2); l(4,0,8,0); l(8,0,8,7); l(8,7,13,7);
+        l(13,7,13,-6); l(8,-11,13,-6); l(10,-7,10,-4); l(10,-4,13,-4);
         break;
     case Settings:
         for (int i=-1; i<=1; ++i) {
@@ -98,6 +103,11 @@ struct Dashboard {
     }
 
     const char *verdict() const {
+        if (s.page==Economy && result.verdict!=Missing) {
+            if (data.fuel.possibleReset) return tr("Verifică datele","Check counters");
+            if (result.verdict==Partial) return tr("Date parțiale","Partial data");
+            return tr("Detalii consum","Fuel details");
+        }
         switch (result.verdict) {
         case Regenerating: return tr("În regenerare", "Regenerating");
         case NeedIdle: return tr("Ralanti la cald","Warm idle needed");
@@ -134,6 +144,7 @@ struct Dashboard {
     }
 
     Color statusColor() const {
+        if (s.page==Economy) return data.fuel.possibleReset ? Gold : Ice;
         switch (result.verdict) {
         case Within: return Teal;
         case Regenerating: case Settling: return Ice;
@@ -220,6 +231,7 @@ struct Dashboard {
         const char *title = "", *why = "", *extra = "";
         switch (s.page) {
         case Filter: dpfDetails();return;
+        case Economy: renderFuel(c,s,data,now,history);return;
         case Injectors:
             title = tr("Corecția cea mai mare în valoare absolută","Largest absolute injector correction");
             why = tr("Comparația cere 600–1 000 rpm, lichid de răcire de minimum 70 °C și date de la toți cilindrii.",
@@ -292,7 +304,7 @@ struct Dashboard {
         c.fill(325,18,1,35,0x35485a);
         c.text(350,46,31,White,titles[s.page][s.prefs.english],Start,true,283);
         if (s.page != Settings) badge();
-        else c.text(884,43,22,Muted,"v0.2.1",End,true);
+        else c.text(884,43,22,Muted,"v0.3.0",End,true);
         const char *motor = s.prefs.six ? tr("B57  ·  6 cil.", "B57  ·  6 cyl.") :
                                           tr("B47  ·  4 cil.", "B47  ·  4 cyl.");
         c.text(1037,44,26,mismatch(s) ? Gold : White,motor,End,true);
@@ -330,9 +342,9 @@ struct Dashboard {
             if (i) c.fill(left,NavY+20,1,32,Rule);
             const char *t = tabs[i][s.prefs.english];
             const int cx = (left + right) / 2;
-            int width = c.measure(24,t,true);
-            symbol(c,i,cx - width/2 - 14,446,active ? Ice : Muted);
-            c.text(cx - width/2 + 19,454,24,active ? White : 0xb2c5d6,t,Start,true);
+            int width = c.measure(23,t,true);
+            symbol(c,i,cx - width/2 - 13,446,active ? Ice : Muted);
+            c.text(cx - width/2 + 19,454,23,active ? White : 0xb2c5d6,t,Start,true);
         }
     }
 
@@ -772,6 +784,7 @@ struct Dashboard {
         case Engine: engine(); break;
         case Transmission: transmission(); break;
         case Battery: battery(); break;
+        case Economy: renderFuel(c,s,data,now,history); break;
         case Settings: settings(); break;
         default: break;
         }

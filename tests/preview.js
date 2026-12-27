@@ -9,13 +9,13 @@ assert(bytes.equals(fs.readFileSync('build/preview.wasm')));
 const modulePreview=new WebAssembly.Module(bytes);
 assert.deepEqual(WebAssembly.Module.imports(modulePreview),[]);
 const app=new WebAssembly.Instance(modulePreview).exports;
-const native=execFileSync('build/frames',{maxBuffer:80*1024*1024});
+const native=execFileSync('build/frames',{maxBuffer:90*1024*1024});
 const size=1280*480*4;
 let offset=256*256*4;
 let maxDiff=0;
 for(let en=0;en<=1;++en) for(let six=0;six<=1;++six){
     app.init(0xbd010014|en|(six<<1));
-    for(let page=0;page<7;++page){
+    for(let page=0;page<8;++page){
         app.go(page);
         if(page===3) for(let t=0;t<8500;t+=100) app.paint(t);
         const ptr=app.paint(8500);
@@ -39,7 +39,7 @@ assert.ok(app.prefs()&2);
 app.configure(1);
 assert.equal(app.prefs()&2,0);
 app.navigate(10,1200,454);
-assert.equal(app.page(),6);
+assert.equal(app.page(),7);
 app.navigate(7,0,0);
 assert.ok(app.prefs()&1);
 app.navigate(4,0,0);
@@ -54,7 +54,7 @@ app.configure(4);
 assert.equal(app.demo(),1);
 const p2=app.paint(5300);
 assert.ok(!offline.equals(new Uint8Array(app.memory.buffer,p2,size)));
-console.log('PASS   28 native / WASM comparisons, max channel difference '+maxDiff+', offline and input controls');
+console.log('PASS   32 native / WASM comparisons, max channel difference '+maxDiff+', offline and input controls');
 
 
 app.go(3);

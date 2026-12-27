@@ -5,7 +5,7 @@
 
 namespace diesel {
 const int W = 1280, H = 480;
-enum Page { Filter, Injectors, Engine, Turbo, Transmission, Battery, Settings, Pages };
+enum Page { Filter, Injectors, Engine, Turbo, Transmission, Battery, Economy, Settings, Pages };
 enum Profile { Common, D83, D75, Profiles };
 enum Option { Language, Motor, Ecu, Gearbox, Source, Options };
 enum Action { None, Previous, Next, Up, Down, Left, Right, Select, Back, Menu, Tap, Exit };
@@ -16,7 +16,32 @@ enum Signal {
     TurboSpeed, Atmos, ChargeTemp,
     Atf, Turbine, Output, Gear, Input, Selector, ParkLock, HotMode,
     Volts, Amps, CellTemp, Soc, Supply, BusVolts, BusAmps, BusTemp, EnergyVolts, EnergyAmps, ModuleVolts,
+    FlowDde, FlowObd, Velocity, SpeedObd, RunSeconds, Tank, LifeDistance, LifeFuel, OdoKm, LongAverage,
     CdsGear, RelativeBoost, BoostError, Count
+};
+enum FuelCommand { NoCommand, FillUp, NewTrip, ChangePrice, ClearFuel };
+enum FuelPanel { FuelHome, FuelButtons, ConfirmMark, EditPrice };
+enum FuelNotice { NoNotice, UpdatedFill, UpdatedTrip, UpdatedPrice, ClearedFuel, NeedStop,
+                  NeedCounters, SaveFailed, DataDamaged };
+struct FuelUi {
+    FuelPanel panel;
+    int choice, cents, draft, currency, draftCurrency;
+    bool yes;
+    FuelCommand pending;
+    FuelNotice notice;
+    uint32_t notified;
+};
+enum Period { SinceStart, SinceFill, CustomTrip, SinceRegen, Periods };
+struct Consumption {
+    uint32_t metres, centilitres;
+    bool valid, coarse;
+    bool hasAverage() const;
+    float average() const;
+};
+struct FuelView {
+    Consumption rows[Periods], previous;
+    bool nearStart, marked, tripMarked, possibleReset;
+    unsigned cents, currency;
 };
 enum Regen { Off, On, Active, Passive };
 struct Preferences {
@@ -32,6 +57,7 @@ struct State {
     bool demo, info, sources, example, parked;
     int detected;
     uint32_t ddeIndex, egsIndex; // session-only SGBD identifiers, never persisted
+    FuelUi fuel;
 };
 struct Reading {
     float value;
@@ -47,6 +73,8 @@ struct DpfInfo {
 };
 struct Snapshot {
     DpfInfo dpf;
+    FuelView fuel;
+    uint32_t metres; // Keep exact DDE lifetime distance beyond float precision.
     Outcome outcome[Count];
     Reading data[Count];
     Link link;
@@ -57,6 +85,8 @@ struct Snapshot {
     bool paired(Signal a, Signal b, uint32_t now, uint32_t tolerance) const;
     Signal source(Signal field, uint32_t now) const;
     Signal supply(uint32_t now) const;
+    Signal rate(uint32_t now) const;
+    Signal speed(uint32_t now) const;
     const char *gearText(char *out, uint32_t now) const;
     void derive(uint32_t now);
 };
@@ -92,6 +122,8 @@ bool accept(const State &s, const Query &q, const uint8_t *response, size_t n,
 int rangeSlot(Page page);
 int preset(const State &s);
 bool needed(const Snapshot &data, Signal id, uint32_t now);
+bool obdFallback(Signal id);
+bool fuelInput(State &s, Action a, int x, int y);
 const int GroupMax = 5;
 struct Group {
     uint8_t ecu, bytes[1 + 2 * GroupMax];
@@ -102,4 +134,5 @@ bool groupQuery(const State &s, Group &g);
 bool acceptGroup(const State &s, const Group &g, const uint8_t *response, size_t n,
                  Snapshot &dst, uint32_t now);
 void simulate(const State &s, Snapshot &dst, uint32_t now);
+float demoFlow(const State &s, uint32_t now);
 } // namespace diesel

@@ -1,6 +1,6 @@
 # Signal definitions and validation
 
-The native executable uses the [NBT Manager diagnostics bridge](https://github.com/NBTFoundry/manager/blob/v0.40.3/docs/diag-bridge.md). Its signed policy is `12:read,18:read`. The app only constructs service 22 reads and three service 01 fallback queries. It has no direct gateway connection, ECU write path, maintenance functions or service-session commands. Demo and the settings screen schedule no reads. An already submitted reply is discarded after changing source, engine, ECU profile or page. The only persisted application data is an eight-byte preference record. It contains no car identifiers or readings.
+The native executable uses the [NBT Manager diagnostics bridge](https://github.com/NBTFoundry/manager/blob/v0.40.3/docs/diag-bridge.md). Its signed policy is `12:read,18:read`. The app only constructs service 22 reads and six service 01 fallback queries. It has no direct gateway connection, ECU write path, maintenance functions or service-session commands. Demo and the settings screen schedule no reads. An already submitted reply is discarded after changing source, engine, ECU profile or page. An eight-byte settings file and an optional 144-byte fuel record are kept locally. No VIN, GPS information or raw diagnosis log is stored.
 
 ## B47 and B57
 
@@ -47,6 +47,16 @@ All identifiers are hexadecimal. Scalars are unsigned big-endian integers before
 | 43C1, 43C0 | 2 | D83 energy management voltage, raw × 0.001 V, and current, raw × 0.05 − 1638.35 A |
 | 4201 | 2 | DDE measured supply, raw × 0.00038910506 V |
 | F442 | 2 | SAE control module voltage, raw × 0.001 V, with Mode 01 PID 42 fallback |
+| 4456 | 2 | One-second average fuel flow from D83 only, raw × 0.05 L/h |
+| F45E | 2 | SAE engine fuel rate, raw × 0.05 L/h, Mode 01 PID 5E fallback |
+| 4C14 | 2 | Road speed, raw × 0.00457771 km/h |
+| F40D | 1 | SAE speed, km/h, Mode 01 PID 0D fallback |
+| F41F | 2 | SAE seconds since engine start, Mode 01 PID 1F fallback |
+| 4458 | 2 | Tank volume, raw × 0.00190738 L |
+| 4BCC | 4 | Cumulative distance, raw metres retained as a 32-bit integer |
+| 46B1 | 4 | Fallback odometer, raw whole km |
+| 55A0 | 4 | Cumulative fuel, raw × 0.5 L |
+| 44D6 | 2 | Average since DPF replacement, raw × 0.05 L/100 km |
 
 These injector values are the integral part of cylinder balancing. They cannot alone establish an injector fault or the quantity injected. The scale of the bars is dynamic, shared across cylinders, with zero at the centre. The numerical labels retain the sign. The amber highlight identifies the largest persistent deviation from the selected reference at warm idle.
 
@@ -65,9 +75,20 @@ A fresh selector is preferred. Fresh iDrive gear reports are a fallback. The iDr
 
 The battery page tries 428D, 4286 and 428C first. A valid primary measurement suppresses the corresponding optional request. The D83-only 5866–5868 and 43C1/43C0 channels can be tried independently for missing fields. A supply voltage is explicitly labelled and excluded from battery power. Power uses battery voltage and current samples at most 800 ms apart. State of charge requires 43C2. The app does not infer battery health. The Sources panel displays per-channel availability or a diagnostic negative-response code (NRC). No responses are written to disk.
 
+## Fuel intervals and precision
+
+The [D83](https://emdzej.github.io/ediabasx-docs-sgbd/sgbd/D83BX7C0/) and [D75](https://emdzej.github.io/ediabasx-docs-sgbd/sgbd/d75bx7a0/) diagnostic definitions supply the BMW-specific scales. See the [J1979 PID table](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979) for 5E, 0D and 1F. These channels need confirmation on the actual DDE.
+
+- The Fuel page uses fuel rate and road speed sampled within 900 ms. It shows 100 × L/h ÷ km/h at 5 km/h or more. At lower speed or without matching speed, it shows L/h. The graph covers up to 30 seconds in memory. Tank readings are never subtracted to infer consumption.
+- The DPF page also checks runtime on startup. A new counter interval near a valid engine time of 1–10 seconds earns **Since start**. A later or missing timer gives **Since first reading**. If the timer restarts, so does the session. A start-stop or ECU reset may also restart this timer. Opening after a drive cannot recover that earlier portion. The session ends on exit.
+- A refuel or new trip requires a confirmed action, current 0 km/h reading, cumulative distance and a usable fuel counter. Stored markers contain 4BCC (or 46B1), the available cumulative fuel count and the fine regeneration pair. They include no fuel receipt or guessed refill quantity. A second refuel keeps the previous valid result if at least 1 km was covered.
+- When possible, subtract the paired 44BF and 44BC readings at the start of the interval from the latest pair. Compare distance changes to cumulative travel (180 m tolerance, or 1,150 m for whole-km counters) and fuel to the coarse total (0.65 L tolerance). These tolerances account for sequential reads and quantization. After a detected cycle reset, use the independent total deltas where available. Incompatible, missing or decreasing totals can leave a dash. Do not copy records between cars.
+- The fine average requires at least 1 km. The coarse 55A0 path (~) requires 10 km and at least 0.5 L. An average is 100 × litres ÷ km. Estimated cost is fuel used times the current unit price, even for an interval started at a different price. This is a DDE estimate and may differ from a receipt.
+- Only a confirmed fuel action writes the local fuel record, by temporary file and rename. An invalid file is rejected. Demo uses independent RAM. **Fuel details** shows data sources and offers a confirmed local reset. This does not reset ECUs or change existing dashboard preferences.
+
 ## Sampling and indicators
 
-The worker issues one read at a time for the visible dashboard. Engine, Turbo and Gearbox target starts at least 100 ms apart with a minimum 40 ms cooldown. Slower pages retain 175 ms between a response and a new request. An ECU that rejects, truncates or reorders a multi-identifier response falls back to single reads. Busy links and unsupported identifiers have separate backoffs. No diagnostic tester must be running concurrently.
+The worker issues one read at a time for the visible dashboard. Engine, Turbo and Gearbox target starts at least 100 ms apart with a minimum 40 ms cooldown. Fuel reads start at least 135 ms apart with a minimum 70 ms cooldown. Other slower pages retain 175 ms between a response and a new request. An ECU that rejects, truncates or reorders a multi-identifier response falls back to single reads. Busy links and unsupported identifiers have separate backoffs. No diagnostic tester must be running concurrently.
 
 The UI accepts optional iDrive RPM and gear data only after the sequence advances. It ignores repeated sequence numbers. Gear readings expire in 1.35 seconds, fast DDE readings in 2 seconds and other fields in 6 seconds. Some indicator checks use shorter freshness windows. The chart plots time-stamped pressure pairs with a maximum skew of 350 ms and breaks the trace across gaps longer than 900 ms. Relative boost subtracts ambient pressure before converting hPa to bar. If atmospheric pressure is unavailable the dial stays blank. Numerical readouts use the current sample. Only the dial arc is damped.
 
@@ -88,6 +109,7 @@ The four editable comparisons are app presets. They have no status as BMW servic
 2. On each B47 and B57, record the displayed labels and readings under stable conditions. Close the app before using a second tester. Match the precise integral correction signal in physical cylinder order, units and pressure reference in ISTA.
 3. Check DPF readings and, where supported, observe the status during a naturally occurring event. Check both the missing-trigger and valid-trigger paths. This app cannot trigger regeneration.
 4. Check selector and parking lock against the stationary car, verify alternative DDE battery sources, then check iDrive controller input, touch where present, relaunch after sleep, app exit and ordinary iDrive audio/navigation recovery. Do not mark the build vehicle-validated or list a supported ECU based only on the host tests.
-5. For a useful report, include the app version, motor, DDE index, software version and affected page. Keep VINs, credentials, phone pairing data and signing keys out of reports.
+5. Check Fuel at rest, including the tank estimate, elapsed time, last regeneration and fuel rate. Mark a refuel and a separate trip, then check both after relaunch when parked again. A new refuel should preserve the custom trip and move the previous interval to Fuel details.
+6. For a useful report, include the app version, motor, DDE index, software version and affected page. Keep VINs, credentials, phone pairing data and signing keys out of reports.
 
 The [iDrive 7 DPF example](https://github.com/sas46/idrive7_dpf_app/tree/07312c3f080895bb05f6f358a47ca669e36276a3) provided an independent cross-check for the shared DPF identifiers. The implementation here uses the native NBT Evo application bridge.

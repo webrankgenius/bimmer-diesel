@@ -3,8 +3,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := test
 APP := bimmer-diesel
-APP_VERSION ?= 0.2.1
-APP_SEQ ?= 3
+APP_VERSION ?= 0.3.0
+APP_SEQ ?= 4
 APP_KEY ?=
 PUBLIC_KEY ?= release/developer-public.pem
 BUILD_DIR := build
@@ -20,7 +20,7 @@ include $(NBT_SDK_DIR)/nbt-sdk.mk
 APP_SRC := $(sort $(wildcard src/*.cpp))
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
-PORTABLE := src/model.cpp src/telemetry.cpp src/draw.cpp src/demo.cpp src/dashboard.cpp
+PORTABLE := src/model.cpp src/fuel.cpp src/fuel_input.cpp src/telemetry.cpp src/draw.cpp src/demo.cpp src/dashboard.cpp src/economy.cpp
 HEADERS := $(wildcard src/*.hpp) src/font.inc release/icon.inc
 TEST_FLAGS := $(APP_CXXFLAGS) -Isrc $(NBT_SDK_INC) -D_DARWIN_C_SOURCE -g -O1 -fno-omit-frame-pointer
 DIAG_FILES := $(addprefix $(NBT_SDK_ROOT)/src/,clock.cpp diag_channel.cpp readers/diag_wire.cpp)
@@ -40,10 +40,10 @@ all: test native-check preview check-preview
 $(BUILD_DIR):
 	@mkdir -p $@
 
-$(BUILD_DIR)/core-test: tests/core.cpp $(PORTABLE) src/decoder.cpp src/preferences.cpp $(HEADERS) $(OBJ_DIR)/tests.stamp | $(BUILD_DIR)
+$(BUILD_DIR)/core-test: tests/core.cpp tests/fuel.cpp $(PORTABLE) src/decoder.cpp src/preferences.cpp src/fuel_store.cpp $(HEADERS) $(OBJ_DIR)/tests.stamp | $(BUILD_DIR)
 	$(CXX) $(TEST_FLAGS) $(filter %.cpp,$^) -o $@
 
-$(BUILD_DIR)/bridge-test: tests/bridge.cpp src/model.cpp src/decoder.cpp src/reader.cpp $(DIAG_FILES) $(HEADERS) $(OBJ_DIR)/tests.stamp | $(BUILD_DIR)
+$(BUILD_DIR)/bridge-test: tests/bridge.cpp src/model.cpp src/fuel_input.cpp src/decoder.cpp src/reader.cpp $(DIAG_FILES) $(HEADERS) $(OBJ_DIR)/tests.stamp | $(BUILD_DIR)
 	$(CXX) $(TEST_FLAGS) -pthread $(filter %.cpp,$^) -o $@
 
 $(BUILD_DIR)/launch-test: $(APP_SRC) $(LAUNCH_FILES) $(HEADERS) tests/offscreen/nbt/ui/window.hpp $(OBJ_DIR)/tests.stamp | $(BUILD_DIR)
@@ -83,6 +83,7 @@ preview: preview/Bimmer-Diesel.html
 
 check-preview: preview $(BUILD_DIR)/frames
 	node tests/preview.js
+	node tests/browser.js
 
 $(OBJ_DIR)/native/%.o: %.cpp $(OBJ_DIR)/native.stamp
 	@mkdir -p $(dir $@)

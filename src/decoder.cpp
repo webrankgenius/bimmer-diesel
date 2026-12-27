@@ -57,10 +57,24 @@ const Format formats[] = {
     {0x43c1, 2, .001f, 0, 5, 22.4f},        // D83, energy management
     {0x43c0, 2, .05f, -1638.35f, -1500, 1500},
     {0xf442, 2, .001f, 0, 5, 25.5f},         // SAE control module voltage
+    {0x4456, 2, .05f, 0, 0, 180},             // one-second fuel rate, D83 only
+    {0xf45e, 2, .05f, 0, 0, 180},             // SAE fuel rate, L/h
+    {0x4c14, 2, .00457771f, 0, 0, 300},       // km/h
+    {0xf40d, 1, 1, 0, 0, 254},
+    {0xf41f, 2, 1, 0, 0, 65534},              // elapsed time since engine start (s)
+    {0x4458, 2, .00190738f, 0, 0, 125},       // tank contents in L
+    {0x4bcc, 4, .001f, 0, 0, 3000000},        // keep raw metres as well
+    {0x55a0, 4, .5f, 0, 0, 1500000},          // accumulated fuel, 0.5 L resolution
+    {0x46b1, 4, 1, 0, 0, 3000000},            // fallback odometer, whole km
+    {0x44d6, 2, .05f, 0, .05f, 80},           // average since DPF replacement
     {}, {}, {}                               // iDrive and locally derived fields
 };
 static_assert(sizeof(formats) / sizeof(*formats) == Count, "format table mismatch");
 } // namespace
+
+bool obdFallback(Signal id) {
+    return id >= Soot && id < Count && (formats[id].did >> 8) == 0xf4;
+}
 
 bool query(const State &s, Signal id, bool mode01, Query &q) {
     if (!eligible(s, id)) return false;
@@ -125,6 +139,7 @@ bool accept(const State &s, const Query &q, const uint8_t *r, size_t n,
     }
     float val = float(raw) * f.scale + f.offset;
     if (!(val >= f.minimum && val <= f.maximum)) return false;
+    if (id == LifeDistance) dst.metres = raw;
     dst.put(id, val, now);
     return true;
 }

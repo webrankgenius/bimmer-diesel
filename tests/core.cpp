@@ -15,7 +15,7 @@ static void testSettings() {
     State s;
     reset(s,false);
     assert(!s.demo && !s.prefs.english && !s.prefs.six && s.prefs.profile==Common);
-    handle(s,Previous); assert(s.page==Battery);
+    handle(s,Previous); assert(s.page==Economy);
     handle(s,Next); assert(s.page==Filter);
     handle(s,Next); assert(s.page==Injectors);
     handle(s,Select); assert(s.page==Settings && s.row==Ecu);
@@ -98,8 +98,11 @@ static void testPlan() {
                     assert(q.bytes[1]==0x55 && q.bytes[2]==0x91+corrections);
                     ++corrections;
                 }
-                assert(query(s,items[j],true,q)==(items[j]==Egr || items[j]==Trigger || items[j]==ModuleVolts));
-                if(q.size==2) assert(q.bytes[0]==1 && (q.bytes[1]==0x8b || q.bytes[1]==0x2c || q.bytes[1]==0x42));
+                const bool fallback=items[j]==Egr || items[j]==Trigger || items[j]==ModuleVolts ||
+                    items[j]==FlowObd || items[j]==SpeedObd || items[j]==RunSeconds;
+                assert(query(s,items[j],true,q)==fallback);
+                if(q.size==2) assert(q.bytes[0]==1 && (q.bytes[1]==0x8b || q.bytes[1]==0x2c ||
+                    q.bytes[1]==0x42 || q.bytes[1]==0x5e || q.bytes[1]==0x0d || q.bytes[1]==0x1f));
             }
             if(p==Injectors) assert(corrections==(profile==Common ? 0 : six?6:4));
             if(p==Battery) assert(eligible(s,Soc)==(profile==D83));
@@ -341,7 +344,8 @@ static void testStatus() {
             simulate(s,data,t); trace.update(s,data,t);
             if (t<2000 && rangeSlot(s.page)>=0) assert(trace.result.verdict==Settling);
         }
-        assert(trace.result.verdict==(page==Filter ? Within : page==Transmission ? Protection : Outside));
+        assert(trace.result.verdict==(page==Filter ? Within : page==Transmission ? Protection :
+                                      page==Economy ? Partial : Outside));
         if(page==Injectors) {
             assert(trace.result.cylinder==2);
             data.clear(Inj1);assert(assess(s,data,2700).verdict==Partial);
@@ -364,7 +368,7 @@ static void testStatus() {
     trace.update(s,data,6500);assert(trace.result.verdict==Missing);
     showPage(s,Engine);simulate(s,data,7000);trace.update(s,data,7000);
     data.put(RailSet,1600,7100);trace.update(s,data,7100);assert(trace.result.verdict==Settling);
-    puts("PASS   all 256 range choices, six status pages, persistence, no alerts on frozen data and warm idle gating");
+    puts("PASS   all 256 range choices, seven status pages, persistence, no alerts on frozen data and warm idle gating");
 }
 
 static uint32_t pixels[W*H];
@@ -449,8 +453,10 @@ static void testRegenerationIndependence() {
     assert(handle(s,Down) && s.info);assert(handle(s,Back) && !s.info);
     puts("PASS   UDS and OBD, 100% stable while off, 2048 trigger/status pairs, unknown state, corruption and expiry");
 }
+void testFuel();
 int main() {
+    testFuel();
     setbuf(stdout,NULL);
     puts("preferences"); testSettings(); puts("plan"); testPlan(); puts("auto / decode"); testIdentification(); testDecode(); testRegenerationIndependence(); testGear(); testCds(); testAlternateAndGroup(); testStatus(); puts("views"); testRender();
-    puts("PASS   settings, read allowlists, both DDE scales, negative replies, expiry, 140 rendered states");
+    puts("PASS   settings, read allowlists, both DDE scales, negative replies, expiry, 160 rendered states");
 }

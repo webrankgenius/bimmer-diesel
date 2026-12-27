@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "draw.hpp"
 #include "reader.hpp"
+#include "fuel.hpp"
 #include <nbt/app/car_data.hpp>
 #include <nbt/app/clock.hpp>
 #include <nbt/app/lifecycle.hpp>
@@ -55,6 +56,8 @@ int main(int argc, char **argv) {
     reset(state, false);
     Snapshot snapshot = {};
     bool choseEngine = user && loadPreferences(lifecycle.data_dir(), state.prefs);
+    FuelMonitor vehicleFuel={}, exampleFuel={};
+    if (user) vehicleFuel.badFile=!loadFuel(lifecycle.data_dir(),vehicleFuel.book);
     unsigned prefs = encodePrefs(state.prefs);
     render(pixels, state, snapshot, 0);
     nbt::app::log_info("ready, %dx%d, dashboard %08x",window.width(),window.height(),frame.digest());
@@ -144,6 +147,9 @@ int main(int argc, char **argv) {
             if (state.demo) {
                 when = uint32_t(sampled - origin);
                 simulate(state, snapshot, when);
+                exampleFuel.update(state,snapshot,when);
+            } else {
+                vehicleFuel.update(state,snapshot,when,lifecycle.data_dir(),saveFuel);
             }
             snapshot.derive(when);
             trace.update(state,snapshot,when);

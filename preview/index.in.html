@@ -51,7 +51,7 @@ footer{padding-top:14px;border-top:1px solid var(--line);margin-top:19px}
 </div></div>
 <div class="group" id="settings"></div>
 <p id="description"></p><p id="connection"></p>
-<footer><p id="notice"></p><span id="version">0.2.1 · ARMv7 / WASM</span></footer>
+<footer><p id="notice"></p><span id="version">0.3.0 · ARMv7 / WASM</span></footer>
 <span role="status" id="announce" class="sr"></span>
 </main>
 <script>
@@ -64,11 +64,12 @@ const screen=$("screen"), ctx=screen.getContext("2d",{alpha:false});
 let initial=0;
 try { initial=Number(localStorage.getItem("bimmerDieselPreview1"))>>>0; }catch{}
 app.init(initial);
+app.go(6);
 let now=5400, last=performance.now(), paused=false, imageBuffer, wasActive=false, example=false, parked=false;
 const en=()=>!!(app.prefs()&1);
 const tr=(a,b)=>en()?b:a;
 const opts=[["Limbă","Language"],["Motor","Engine"],["Profil DDE","DDE profile"],["Cutie automată","Automatic gearbox"],["Sursă de date","Data source"]];
-const labels=[["DPF","DPF"],["Injectoare","Injectors"],["Motor","Engine"],["Turbo","Turbo"],["Cutie","Gearbox"],["Baterie","Battery"],["Setări","Settings"]];
+const labels=[["DPF","DPF"],["Injectoare","Injectors"],["Motor","Engine"],["Turbo","Turbo"],["Cutie","Gearbox"],["Baterie","Battery"],["Consum","Fuel"],["Setări","Settings"]];
 const desc=[
 ["Masa de funingine este afișată în grame. În Detalii DPF compari starea cu pragul OBD. Un prag de 100% poate apărea când regenerarea este inactivă.","Soot is shown in grams. DPF details separates status from the OBD trigger. The trigger may read 100% while regeneration is off."],
 ["Barele pornesc de la zero și arată componenta integrală a corecției pentru fiecare cilindru, în ordine fizică. Scara se adaptează valorilor. Culoarea indică sensul corecției.","The zero-centred bars show the integral part of each cylinder correction in physical order. The range adapts to the readings. Colour indicates the direction of correction."],
@@ -76,6 +77,7 @@ const desc=[
 ["Albastru indică presiunea măsurată, iar galben indică ținta. Graficul acoperă ultimele opt secunde. Turația turbo este o estimare a DDE.","Blue shows measured pressure and amber shows the target over the last eight seconds. Turbo speed is a DDE estimate."],
 ["Selectorul are prioritate. În exemplul Park, cutia raportează intern treapta 1, iar pe ecran vezi P.","Selector position takes priority. In the Park example the internal gear is 1 and the display shows P."],
 ["Apasă Surse sau săgeata jos pentru a vedea citirile IBS și alternativele DDE. SOC înseamnă nivel de încărcare.","Select Sources or press Down to see IBS and alternate DDE readings. SOC is the state of charge."],
+["Pentru a proba o alimentare, alege P · Park, apoi Am alimentat. Din Preț poți schimba moneda și prețul pe litru. Ecranul Detalii arată și intervalul anterior.","To try a refuel, choose P · Park, then Refuelled. Select Price to change the price per litre and currency. Details shows the previous fuel interval."],
 ["Sus și jos selectează rândul. Stânga, dreapta sau Enter schimbă opțiunea. Esc revine. În mașină, alege profilul DDE numai dacă ai verificat identificatorul în ISTA.","Up and down select a row. Left, right or Enter change the option. Esc returns. In the car, only select a DDE profile after checking its identifier in ISTA."]];
 function paint(){
  const address=app.paint(now>>>0);
@@ -96,22 +98,22 @@ function refresh(){
  $("lang").textContent=tr("English","Română");
  $("b47").setAttribute("aria-pressed",String(!six));$("b57").setAttribute("aria-pressed",String(six));
  nav.forEach((b,i)=>{ b.textContent=labels[i][lang]; b.setAttribute("aria-pressed",String(p===i)); });
- settings.forEach((b,i)=>{ b.textContent=opts[i][lang]; b.hidden=p!==6; b.setAttribute("aria-pressed",String(app.row()===i)); });
+ settings.forEach((b,i)=>{ b.textContent=opts[i][lang]; b.hidden=p!==7; b.setAttribute("aria-pressed",String(app.row()===i)); });
  $("pause").textContent=paused?tr("Continuă","Resume"):tr("Pauză","Pause");
  $("regen").textContent=active?tr("Scenariu normal","Normal scenario"):tr("Exemplu regenerare","Regen example");
  $("source").textContent=demo?tr("Fără semnal","No signal"):tr("Revenire la demo","Back to demo");
- $("pause").hidden=!demo||p===6;$("regen").hidden=!demo||p!==0;
- $("info").hidden=p===6;$("info").textContent=app.info()?tr("Închide","Close"):p===0?tr("Detalii DPF","DPF details"):tr("Repere","Reference");
+ $("pause").hidden=!demo||p===7;$("regen").hidden=!demo||p!==0;
+ $("info").hidden=p===7;$("info").textContent=app.info()?tr("Închide","Close"):p===6?tr("Detalii consum","Fuel details"):p===0?tr("Detalii DPF","DPF details"):tr("Repere","Reference");
  $("info").setAttribute("aria-pressed",String(!!app.info()));
- $("example").hidden=!demo||p===6;
- $("example").textContent=example?tr("Valori normale","Normal values"):p===0?tr("Prag 100% · inactivă","100% trigger · off"):p===4?tr("Protecție activă","Protection on"):tr("Simulează abatere","Simulate deviation");
+ $("example").hidden=!demo||p===7;
+ $("example").textContent=example?tr("Valori normale","Normal values"):p===0?tr("Prag 100% · inactivă","100% trigger · off"):p===6?tr("Date parțiale","Partial data"):p===4?tr("Protecție activă","Protection on"):tr("Simulează abatere","Simulate deviation");
  $("example").setAttribute("aria-pressed",String(example));
- $("park").hidden=!demo||p!==4;$("park").textContent=parked?"D5 · Drive":"P · Park";
+ $("park").hidden=!demo||(p!==4 && p!==6);$("park").textContent=parked?"D5 · Drive":"P · Park";
  $("park").setAttribute("aria-pressed",String(parked));
- $("description").textContent=app.info()?tr("Folosește stânga și dreapta pentru a regla reperul. Esc închide explicația.","Use left and right to change the reference. Esc closes the panel."):desc[p][lang];
+ $("description").textContent=app.info()&&p!==6&&p!==0?tr("Folosește stânga și dreapta pentru a regla reperul. Esc închide explicația.","Use left and right to change the reference. Esc closes the panel."):desc[p][lang];
  $("connection").textContent=demo?tr("Date simulate. Nu se trimit comenzi către mașină.","Simulated data. No commands are sent to a vehicle."):
  tr("Previzualizare fără date. Browserul nu se poate conecta la mașină.","No-data preview. The browser cannot connect to a vehicle.");
- $("notice").textContent=tr("Sus deschide reperele. Stânga și dreapta schimbă pagina. Enter deschide setările, Esc revine.","Up opens references. Left and right change pages. Enter opens settings, Esc goes back.");
+ $("notice").textContent=p===6?tr("Jos selectează acțiunile. Săgețile schimbă selecția, Enter confirmă și Esc revine.","Down selects actions. Use the arrows to select, Enter to confirm and Esc to go back."):tr("Sus deschide reperele. Stânga și dreapta schimbă pagina. Enter deschide setările, Esc revine.","Up opens references. Left and right change pages. Enter opens settings, Esc goes back.");
  const caption=labels[p][lang]+" · "+(six?"B57":"B47")+" · "+(demo?"Demo":"Offline");
  screen.setAttribute("aria-label",caption);$("announce").textContent=caption;
  wasActive=active;
@@ -133,14 +135,14 @@ screen.onclick=e=>{
 };
 document.addEventListener("keydown",ev=>{
  if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
- const key={ArrowUp:3,ArrowDown:4,ArrowLeft:5,ArrowRight:6,Enter:7,Escape:8,Backspace:8}[ev.key];
+ const key={PageUp:1,PageDown:2,ArrowUp:3,ArrowDown:4,ArrowLeft:5,ArrowRight:6,Enter:7,Escape:8,Backspace:8}[ev.key];
  if(!key||(ev.key==="Enter" && ev.target.tagName==="BUTTON"))return;
  ev.preventDefault();command(()=>app.navigate(key,0,0));screen.focus({preventScroll:true});
 });
 refresh();
 function frame(t){
  requestAnimationFrame(frame);
- if(document.hidden||paused||!app.demo()||app.page()===6){last=t;return;}
+ if(document.hidden||paused||!app.demo()||app.page()===7){last=t;return;}
  const dt=t-last;
  if(dt<32)return;
  last=t;

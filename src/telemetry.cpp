@@ -25,6 +25,10 @@ Result assess(const State &s, const Snapshot &d, uint32_t now) {
     const auto value = [&](Signal id) { return d.data[id].value; };
     if (s.page != Transmission && (mismatch(s) || profileConflict(s))) return Result{Missing,0};
     switch (s.page) {
+    case Economy:
+        if (d.paired(d.rate(now),d.speed(now),now,900) && d.has(Tank,now) &&
+            d.paired(Distance,Fuel,now,1200)) return Result{Within,0};
+        return incomplete;
     case Filter:
         // No percentage or temperature can stand in for the independent
         // status bit. "Within" on this page is labelled as inactive only.
@@ -97,6 +101,15 @@ void Telemetry::update(const State &s, const Snapshot &d, uint32_t now) {
         haveArc = true;
     } else haveArc = false;
     painted = now;
+    if (s.page==Economy && d.has(d.rate(now),now)) {
+        const Reading &r=d.data[d.rate(now)];
+        const Sample &last=points[(head+Samples-1)%Samples];
+        if (!used || r.time-last.time>=300) {
+            points[head]=Sample{r.time,r.value,0};
+            head=(head+1)%Samples;
+            if (used<Samples) ++used;
+        }
+    }
     if (s.page == Turbo && d.paired(Boost,BoostSet,now,350)) {
         const uint32_t stamp = d.data[Boost].time;
         const Sample &last = points[(head+Samples-1)%Samples];

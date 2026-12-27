@@ -81,6 +81,9 @@ void showPage(State &s, Page p) {
     if (p < Filter || p >= Pages) return;
     if (s.page != Settings) s.last = s.page;
     s.info = s.sources = false;
+    s.fuel.panel = FuelHome;
+    s.fuel.pending = NoCommand;
+    s.fuel.notice = NoNotice;
     s.page = p;
     s.row = 0;
 }
@@ -127,6 +130,13 @@ bool handle(State &s, Action a, int x, int y) {
         return true;
     }
     if (s.info) {
+        if (s.page==Economy && (a==Down || (a==Tap && x>=55 && x<438 && y>=319 && y<389))) {
+            s.info=false;
+            s.fuel.panel=ConfirmMark;
+            s.fuel.choice=3;
+            s.fuel.yes=false;
+            return true;
+        }
         if (a == Tap && y >= NavY) showPage(s, Page(((x + 1) * Pages - 1) / W));
         else if (a == Tap && y >= 218 && y < 304 && x >= 670 && x < 1200 && rangeSlot(s.page) >= 0)
             adjust(s, x < 935 ? -1 : 1);
@@ -135,6 +145,7 @@ bool handle(State &s, Action a, int x, int y) {
         else if (a != None) s.info = false;
         return true;
     }
+    if (s.page == Economy && fuelInput(s,a,x,y)) return true;
     if (s.page != Settings && (a == Up || (a == Tap && y < 71 && x >= 637 && x < 906))) {
         s.info = true;
         return true;
@@ -180,7 +191,7 @@ bool handle(State &s, Action a, int x, int y) {
             s.row = mismatch(s) ? Motor : Ecu;
         if (from == Transmission && !s.demo && !s.prefs.egs) s.row = Gearbox;
     } else if (a != None) {
-        // Rotation always cycles the six dashboards. Press the knob for settings.
+        // Rotation cycles the dashboards. Press the knob for settings.
         showPage(s, Page((int(s.page) + Settings + step) % Settings));
     }
     return true;
@@ -192,6 +203,7 @@ void Snapshot::put(Signal id, float val, uint32_t now) {
 }
 void Snapshot::clear(Signal id) {
     data[id] = Reading();
+    if (id == LifeDistance) metres = 0;
     if (id == Trigger) {
         data[Regeneration] = Reading();
         outcome[Regeneration] = Outcome();
@@ -201,6 +213,7 @@ void Snapshot::clear(Signal id) {
 bool Snapshot::has(Signal id, uint32_t now) const {
     if (id < Soot || id >= Count || !data[id].valid) return false;
     const uint32_t ttl = (id == Selector || id == ParkLock || id == Gear || id == CdsGear) ? 1350 :
+        (id == FlowDde || id == FlowObd || id == Velocity || id == SpeedObd) ? 2200 :
         (id == Rpm || id == Rail || id == RailSet || id == Boost || id == BoostSet ||
          id == RelativeBoost || id == BoostError || id == TurboSpeed) ? 2000 : MaxAgeMs;
     return (now - data[id].time) < ttl;
@@ -213,6 +226,7 @@ static bool onPage(Page p, Signal id) {
     case Turbo: return (id >= TurboSpeed && id <= ChargeTemp) || id == Boost || id == BoostSet || id == Rpm;
     case Transmission: return (id >= Atf && id <= HotMode) || id == CdsGear;
     case Battery: return id >= Volts && id <= ModuleVolts;
+    case Economy: return (id >= FlowDde && id <= LongAverage) || id == Distance || id == Fuel;
     default: return false;
     }
 }
@@ -223,18 +237,29 @@ bool Snapshot::any(Page p, uint32_t now) const {
 }
 
 bool eligible(const State &s, Signal id) {
-    if (s.demo || s.page == Settings || id < Soot || id >= Count || !onPage(s.page, id))
+    // At launch the DPF display already reads the two regeneration counters.
+    // Add elapsed engine time to distinguish an actual start from a late launch.
+    const bool startup = s.page == Filter && id == RunSeconds;
+    if (s.demo || s.page == Settings || id < Soot || id >= Count || (!onPage(s.page, id) && !startup))
         return false;
     if (id == Regeneration || id >= CdsGear) return false; // shares the same packet as Trigger
     if (s.page == Transmission) return s.prefs.egs;
     if (mismatch(s) || profileConflict(s)) return false;
     if (id >= Inj1 && id <= Inj6)
         return activeProfile(s) != Common && int(id) - Inj1 < cylinders(s);
-    if (id == Soc || id == AvgStart || (id >= BusVolts && id <= EnergyAmps)) return activeProfile(s) == D83;
+    if (id == Soc || id == AvgStart || id == FlowDde || (id >= BusVolts && id <= EnergyAmps))
+        return activeProfile(s) == D83;
     return true;
 }
 int plan(const State &s, Signal *out) {
     int length = 0;
+    if (s.page == Economy) {
+        // Pair adjacent reads. The worker backs off on unsupported channels.
+        static const Signal order[] = {FlowDde,FlowObd,Velocity,SpeedObd,RunSeconds,
+            Distance,Fuel,LifeDistance,OdoKm,LifeFuel,Tank,LongAverage};
+        for (Signal id : order) if (eligible(s,id)) out[length++] = id;
+        return length;
+    }
     for (int i = 0; i < Count; ++i)
         if (eligible(s, Signal(i))) out[length++] = Signal(i);
     return length;
@@ -258,6 +283,8 @@ void Snapshot::derive(uint32_t now) {
 Signal Snapshot::supply(uint32_t now) const {
     return !has(Supply,now) && has(ModuleVolts,now) ? ModuleVolts : Supply;
 }
+Signal Snapshot::rate(uint32_t now) const { return has(FlowDde,now) ? FlowDde : FlowObd; }
+Signal Snapshot::speed(uint32_t now) const { return has(Velocity,now) ? Velocity : SpeedObd; }
 
 // Supply is a separate measurement. Do not silently call it IBS voltage.
 Signal Snapshot::source(Signal id, uint32_t now) const {
@@ -283,6 +310,9 @@ bool needed(const Snapshot &d, Signal id, uint32_t now) {
     case BusTemp: return !d.has(CellTemp,now);
     case EnergyVolts: return !d.has(Volts,now) && !d.has(BusVolts,now);
     case EnergyAmps: return !d.has(Amps,now) && !d.has(BusAmps,now);
+    case FlowObd: return !d.has(FlowDde,now);
+    case SpeedObd: return !d.has(Velocity,now);
+    case OdoKm: return !d.has(LifeDistance,now) || !d.metres;
     default: return true;
     }
 }

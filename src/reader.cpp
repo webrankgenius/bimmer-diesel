@@ -189,7 +189,8 @@ void Reader::run() {
         const uint64_t done = nbt::app::monotonic_ms();
         // One outstanding request. Slow dashboards preserve the original pace.
         const bool fast = s.page == Engine || s.page == Turbo || s.page == Transmission;
-        next = fast ? ((now+100 > done+40) ? now+100 : done+40) : done+175;
+        next = fast ? ((now+100 > done+40) ? now+100 : done+40) :
+            s.page==Economy ? ((now+135 > done+70) ? now+135 : done+70) : done+175;
         pthread_mutex_lock(&mutex_);
         if (revision_ == revision && !stop_) {
             const bool ok = status == Diag::kOk && accept(s, q, bytes, n, data_, uint32_t(done));
@@ -197,6 +198,12 @@ void Reader::run() {
                 data_.link = Receiving;
                 if (id == Ash || id == Average || id == Distance || id == Fuel || id == AvgStart || id == Soc)
                     due[id] = done + 2500;
+                if (id == RunSeconds) due[id] = done + 2200;
+                if (s.page == Economy) {
+                    if (id == Distance || id == Fuel || id == LifeDistance || id == LifeFuel || id == OdoKm)
+                        due[id] = done + 1700;
+                    if (id == Tank || id == LongAverage) due[id] = done + 3400;
+                }
             } else {
                 data_.clear(id);
                 data_.link = NoValues;
@@ -207,7 +214,7 @@ void Reader::run() {
                     (status == Diag::kRefused || status == Diag::kMalformed) ? AccessDenied : NoResponse,
                     uint8_t(negative ? bytes[2] : 0)};
                 if (status == Diag::kOk) {
-                    const bool obd = (id == Trigger || id == Egr || id == ModuleVolts);
+                    const bool obd = obdFallback(id);
                     if (obd && !mode01[id]) {
                         mode01[id] = true;
                     } else {
@@ -227,7 +234,7 @@ void Reader::run() {
                     data_.link = status == Diag::kNoChannel ? Unavailable : Offline;
                     next = done + 3500;
                 } else {
-                    if ((id == Trigger || id == Egr || id == ModuleVolts) && !mode01[id]) mode01[id] = true;
+                    if (obdFallback(id) && !mode01[id]) mode01[id] = true;
                     else { due[id] = done + 4000; mode01[id] = false; }
                     data_.link = Offline;
                 }

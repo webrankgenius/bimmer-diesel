@@ -23,5 +23,6 @@ Color mix(Color a, Color b, int alpha);
 void number(char *out, float value, int decimals = 0, bool showPlus = false,
             bool comma = false);
 void render(uint32_t *pixels, const State &s, const Snapshot &data, uint32_t now, const Telemetry *history = NULL);
+void renderFuel(Canvas canvas, const State &s, const Snapshot &data, uint32_t now, const Telemetry *history);
 void icon(uint32_t *pixels);
 } // namespace diesel

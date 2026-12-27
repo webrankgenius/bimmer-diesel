@@ -8,6 +8,11 @@ static float wave(uint32_t t, unsigned period, unsigned shift = 0) {
     return v * (1.5f - .5f * v * v);
 }
 
+float demoFlow(const State &s,uint32_t t) {
+    if (s.parked) return (s.prefs.six ? .87f : .65f) + .05f*wave(t,3900);
+    return (s.prefs.six ? 6.28f : 5.34f) + 2.03f*wave(t,11500,640) +
+        .87f*wave(t,4900,1120) + .59f*wave(t,2200,115);
+}
 void simulate(const State &s, Snapshot &out, uint32_t t) {
     out = Snapshot();
     if (!s.demo) return;
@@ -24,6 +29,19 @@ void simulate(const State &s, Snapshot &out, uint32_t t) {
     out.put(Average, 423, t);
     out.put(Fuel, 18.4f, t);
     out.put(AvgStart, 23.8f, t);
+    if (s.page==Economy || s.page==Filter) {
+        out.put(RunSeconds,2324+float(t/1000),t);
+        out.put(FlowDde,demoFlow(s,t),t);
+        out.put(Velocity,s.parked ? 0.f : 76+load*8,t);
+        out.put(Tank,43.6f,t);
+        out.put(LongAverage,s.prefs.six ? 7.65f : 6.25f,t);
+        if (s.example && s.page==Economy) {
+            out.clear(FlowDde);
+            out.clear(Tank);
+            out.clear(Fuel);
+            out.clear(RunSeconds);
+        }
+    }
     const float pedal = .5f + .38f*wave(t,6200,960) + .12f*wave(t,2100,1100);
     out.put(Rpm, s.page == Injectors ? 773 + 9*pulse : 850 + 2840*pedal, t);
     const float rail = s.page == Injectors ? 313 + pulse * 4 : 872 + 100 * load;
